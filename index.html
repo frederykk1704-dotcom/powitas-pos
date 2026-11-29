@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#1a1a2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>MiNieve POS Cloud</title>
+<title>MiNieve POS Cloud v1.2</title>
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
 <style>
 /* ============================================================
    RESET & BASE
@@ -533,6 +534,7 @@ tr:hover td{background:rgba(255,255,255,.02);}
     <div class="nav-brand">
       <span>🍦</span>
       <span id="nav-brand-name">MiNieve POS</span>
+      <span style="font-size:.6rem;color:var(--text2);margin-left:4px;align-self:flex-end;padding-bottom:2px;">v1.2</span>
       <div class="dot" id="sync-dot" title="Conectado"></div>
     </div>
     <div class="nav-tabs" id="nav-tabs"></div>
@@ -773,6 +775,12 @@ tr:hover td{background:rgba(255,255,255,.02);}
         <option value="">-- Selecciona --</option>
       </select>
       <input id="np-cat" placeholder="Escribe nueva categoría..." style="margin-top:6px;display:none;padding:10px 12px;width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.9rem;">
+    </div>
+    <div class="form-group" id="np-sucursal-group">
+      <label>Sucursal</label>
+      <select id="np-sucursal">
+        <option value="">— Selecciona sucursal —</option>
+      </select>
     </div>
     <div class="form-group">
       <label>Disponible</label>
@@ -1878,6 +1886,18 @@ function renderAdminProductos(){
 window.openModalProducto = function(id){
   document.getElementById('modal-prod-title').textContent = id?'Editar Producto':'Nuevo Producto';
   document.getElementById('btn-del-prod').style.display = id?'':'none';
+  // Poblar select de sucursales en el modal de producto
+  const sucGrp = document.getElementById('np-sucursal-group');
+  const sucSel = document.getElementById('np-sucursal');
+  const esAdmin = currentUser.rol==='admin'||currentUser.rol==='socio';
+  if(esAdmin && sucursales.length>0){
+    sucGrp.style.display='';
+    sucSel.innerHTML='<option value="">— Selecciona sucursal —</option>'
+      + sucursales.map(s=>`<option value="${s.id}">${s.nombre}</option>`).join('');
+  }else{
+    sucGrp.style.display='none';
+    sucSel.value = currentUser.sucursalId||'';
+  }
   populateCatSelect('');
   if(id){
     const p = productos.find(x=>x.id===id);
@@ -1891,6 +1911,7 @@ window.openModalProducto = function(id){
     document.getElementById('np-stockmin').value=p.stockMinimo!==undefined?p.stockMinimo:5;
     document.getElementById('np-disponible').value=p.disponible?'1':'0';
     populateCatSelect(p.categoria||'');
+    if(esAdmin) sucSel.value=p.sucursalId||'';
   }else{
     ['np-id','np-emoji','np-name','np-precio','np-costo','np-stock','np-stockmin','np-cat'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value='';});
     document.getElementById('np-stockmin').value=5;
@@ -1928,6 +1949,11 @@ function getCatValue(){
 
 window.saveProducto = async function(){
   const id   = document.getElementById('np-id').value;
+  const esAdmin = currentUser.rol==='admin'||currentUser.rol==='socio';
+  const sucursalId = esAdmin
+    ? (document.getElementById('np-sucursal').value||null)
+    : (currentUser.sucursalId||null);
+  if(!sucursalId){showToast('Selecciona una sucursal para el producto','warn');return;}
   const data = {
     emoji:      document.getElementById('np-emoji').value.trim()||'📦',
     nombre:     document.getElementById('np-name').value.trim(),
@@ -1937,11 +1963,12 @@ window.saveProducto = async function(){
     stockMinimo:parseFloat(document.getElementById('np-stockmin').value)||5,
     categoria:  getCatValue(),
     disponible: document.getElementById('np-disponible').value==='1',
+    sucursalId,
   };
   if(!data.nombre){showToast('El nombre es requerido','warn');return;}
   try{
     if(id){ await updateDoc(doc(db,'productos',id),data); showToast('Producto actualizado','ok'); }
-    else  { await addDoc(collection(db,'productos'),{...data, sucursalId:currentUser.sucursalId||'default'});  showToast('Producto agregado','ok'); }
+    else  { await addDoc(collection(db,'productos'),data); showToast('Producto agregado','ok'); }
     closeModal('modal-producto');
   }catch(e){showToast('Error al guardar','err');console.error(e);}
 };
