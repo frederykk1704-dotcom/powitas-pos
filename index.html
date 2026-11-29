@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MiNieve POS Cloud</title>
+<style>
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0f0f1a;
+  --bg2:#1a1a2e;
+  --bg3:#16213e;
+  --card:#1e1e3a;
+  --accent:#e94560;
+  --accent2:#0f3460;
+  --green:#2ecc71;
+  --yellow:#f39c12;
+  --blue:#3498db;
+  --purple:#9b59b6;
+  --orange:#e67e22;
+  --text:#eaeaea;
+  --text2:#a0a0c0;
+  --border:#2a2a4a;
+  --radius:12px;
+  --shadow:0 4px 20px rgba(0,0,0,.4);
+  --font:'Segoe UI',system-ui,sans-serif;
+}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden;}
+button{cursor:pointer;font-family:var(--font);}
+input,select,textarea{font-family:var(--font);}
+
+/* ============================================================
+   LAYOUT PRINCIPAL
+   ============================================================ */
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+
+/* ============================================================
+   LOGIN SCREEN
+   ============================================================ */
+#login-screen{
+  display:flex;align-items:center;justify-content:center;
+  height:100vh;background:linear-gradient(135deg,#0f0f1a,#1a1a2e,#16213e);
+}
+.login-box{
+  background:var(--card);border-radius:20px;padding:40px 36px;
+  width:min(420px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.6);
+  border:1px solid var(--border);
+}
+.login-logo{text-align:center;margin-bottom:28px;}
+.login-logo .emoji{font-size:52px;display:block;margin-bottom:8px;}
+.login-logo h1{font-size:1.6rem;font-weight:700;color:var(--accent);}
+.login-logo p{font-size:.85rem;color:var(--text2);margin-top:4px;}
+.login-box label{display:block;font-size:.8rem;color:var(--text2);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+.login-box input,.login-box select{
+  width:100%;padding:12px 14px;background:#0f0f1a;border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-size:.95rem;margin-bottom:16px;
+  transition:border .2s;
+}
+.login-box input:focus,.login-box select:focus{outline:none;border-color:var(--accent);}
+.btn-login{
+  width:100%;padding:14px;background:var(--accent);color:#fff;border:none;
+  border-radius:8px;font-size:1rem;font-weight:700;letter-spacing:.5px;
+  transition:opacity .2s,transform .1s;margin-top:4px;
+}
+.btn-login:hover{opacity:.9;}
+.btn-login:active{transform:scale(.98);}
+.login-error{color:var(--accent);font-size:.85rem;text-align:center;margin-top:10px;min-height:20px;}
+
+/* ============================================================
+   NAVBAR
+   ============================================================ */
+#navbar{
+  display:none;background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:0 16px;height:56px;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+#navbar.visible{display:flex;}
+.nav-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;}
+.nav-brand .dot{width:10px;height:10px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+.nav-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none;}
+.nav-tab{
+  padding:8px 14px;border-radius:8px;border:none;background:transparent;
+  color:var(--text2);font-size:.82rem;font-weight:600;white-space:nowrap;
+  transition:all .2s;
+}
+.nav-tab:hover{background:var(--border);color:var(--text);}
+.nav-tab.active{background:var(--accent);color:#fff;}
+.nav-user{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.nav-user-info{text-align:right;display:none;}
+@media(min-width:600px){.nav-user-info{display:block;}}
+.nav-user-name{font-size:.85rem;font-weight:700;line-height:1;}
+.nav-user-role{font-size:.72rem;color:var(--text2);}
+.btn-logout{
+  padding:7px 12px;border-radius:8px;background:transparent;border:1px solid var(--border);
+  color:var(--text2);font-size:.8rem;transition:all .2s;
+}
+.btn-logout:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ============================================================
+   PAGES
+   ============================================================ */
+#pages{display:none;flex:1;overflow:hidden;}
+#pages.visible{display:flex;}
+.page{display:none;flex:1;overflow:hidden;flex-direction:column;}
+.page.active{display:flex;}
+.page-scroll{flex:1;overflow-y:auto;padding:16px;}
+.page-title{font-size:1.1rem;font-weight:700;padding:16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast-container{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast{
+  background:#222244;color:var(--text);padding:12px 20px;border-radius:10px;
+  font-size:.88rem;font-weight:600;box-shadow:var(--shadow);
+  animation:toastIn .3s ease;border-left:4px solid var(--accent);
+  min-width:220px;text-align:center;
+}
+.toast.ok{border-color:var(--green);}
+.toast.warn{border-color:var(--yellow);}
+.toast.err{border-color:var(--accent);}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+.modal-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:1000;align-items:center;justify-content:center;padding:16px;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:var(--bg2);border-radius:16px;padding:24px;
+  width:min(480px,96vw);max-height:90vh;overflow-y:auto;
+  border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);
+}
+.modal h3{font-size:1.1rem;font-weight:700;margin-bottom:18px;color:var(--accent);}
+.modal label{display:block;font-size:.8rem;color:var(--text2);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+.modal input,.modal select,.modal textarea{
+  width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-size:.9rem;margin-bottom:14px;
+}
+.modal input:focus,.modal select:focus,.modal textarea:focus{outline:none;border-color:var(--accent);}
+.modal-actions{display:flex;gap:10px;margin-top:4px;}
+.btn{padding:10px 18px;border-radius:8px;border:none;font-size:.88rem;font-weight:700;transition:all .2s;cursor:pointer;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{opacity:.9;}
+.btn-secondary{background:var(--border);color:var(--text);}
+.btn-secondary:hover{background:#3a3a5a;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-green:hover{opacity:.9;}
+.btn-danger{background:#c0392b;color:#fff;}
+.btn-danger:hover{opacity:.9;}
+.btn-sm{padding:6px 12px;font-size:.8rem;}
+
+/* ============================================================
+   CARDS / GRID
+   ============================================================ */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:16px;}
+.stat-card{
+  background:var(--card);border-radius:var(--radius);padding:16px;
+  border:1px solid var(--border);
+}
+.stat-card .label{font-size:.75rem;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.stat-card .value{font-size:1.4rem;font-weight:800;color:var(--accent);}
+.stat-card .sub{font-size:.75rem;color:var(--text2);margin-top:3px;}
+
+/* ============================================================
+   BADGE / CHIPS
+   ============================================================ */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.badge-green{background:rgba(46,204,113,.15);color:var(--green);}
+.badge-yellow{background:rgba(243,156,18,.15);color:var(--yellow);}
+.badge-red{background:rgba(233,69,96,.15);color:var(--accent);}
+.badge-blue{background:rgba(52,152,219,.15);color:var(--blue);}
+.badge-purple{background:rgba(155,89,182,.15);color:var(--purple);}
+.badge-orange{background:rgba(230,126,34,.15);color:var(--orange);}
+
+/* ============================================================
+   TABLA
+   ============================================================ */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;}
+thead{background:var(--bg3);}
+th{padding:10px 12px;text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);font-weight:700;}
+td{padding:10px 12px;border-top:1px solid var(--border);font-size:.88rem;vertical-align:middle;}
+tr:hover td{background:rgba(255,255,255,.02);}
+
+/* ============================================================
+   MESERO — CATÁLOGO
+   ============================================================ */
+#page-mesero{flex-direction:row;}
+.mesero-catalog{
+  flex:1;display:flex;flex-direction:column;overflow:hidden;
+  border-right:1px solid var(--border);
+}
+.cat-filter{
+  display:flex;gap:6px;padding:10px 12px;overflow-x:auto;
+  scrollbar-width:none;flex-shrink:0;border-bottom:1px solid var(--border);
+  background:var(--bg2);
+}
+.cat-filter::-webkit-scrollbar{display:none;}
+.cat-btn{
+  padding:6px 14px;border-radius:20px;border:1px solid var(--border);
+  background:transparent;color:var(--text2);font-size:.78rem;font-weight:600;
+  white-space:nowrap;transition:all .2s;
+}
+.cat-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.prod-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));
+  gap:8px;padding:12px;overflow-y:auto;flex:1;
+}
+.prod-card{
+  background:var(--card);border-radius:12px;padding:12px 8px;text-align:center;
+  border:2px solid transparent;cursor:pointer;transition:all .2s;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+.prod-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.prod-card:active{transform:scale(.96);}
+.prod-card.sin-stock{opacity:.4;pointer-events:none;}
+.prod-emoji{font-size:28px;}
+.prod-name{font-size:.75rem;font-weight:600;line-height:1.2;color:var(--text);}
+.prod-price{font-size:.8rem;font-weight:800;color:var(--accent);}
+.prod-stock{font-size:.68rem;color:var(--text2);}
+
+/* TICKET PANEL */
+.ticket-panel{
+  width:min(300px,42vw);display:flex;flex-direction:column;
+  background:var(--bg2);overflow:hidden;flex-shrink:0;
+}
+@media(max-width:600px){
+  #page-mesero{flex-direction:column;}
+  .ticket-panel{width:100%;max-height:45vh;border-top:1px solid var(--border);}
+  .mesero-catalog{border-right:none;}
+}
+.tkt-hdr{
+  padding:12px;border-bottom:1px solid var(--border);display:flex;
+  align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg3);
+}
+.tkt-hdr h3{font-size:.9rem;font-weight:700;}
+.tkt-items{flex:1;overflow-y:auto;padding:8px;}
+.tkt-empty{text-align:center;padding:30px 16px;color:var(--text2);font-size:.85rem;}
+.tkt-item{
+  display:flex;align-items:center;gap:8px;padding:8px;
+  border-radius:8px;margin-bottom:4px;background:var(--card);
+}
+.tkt-item-name{flex:1;font-size:.82rem;font-weight:600;}
+.tkt-item-price{font-size:.8rem;color:var(--accent);font-weight:700;white-space:nowrap;}
+.qty-ctrl{display:flex;align-items:center;gap:4px;}
+.qty-btn{
+  width:24px;height:24px;border-radius:50%;border:none;
+  background:var(--border);color:var(--text);font-size:.85rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;
+}
+.qty-btn:hover{background:var(--accent);color:#fff;}
+.qty-num{font-size:.82rem;font-weight:700;min-width:18px;text-align:center;}
+.tkt-footer{padding:12px;border-top:1px solid var(--border);flex-shrink:0;}
+.tkt-total{display:flex;justify-content:space-between;font-weight:800;font-size:1rem;margin-bottom:12px;}
+.btn-enviar{
+  width:100%;padding:13px;border-radius:10px;border:none;
+  background:var(--green);color:#fff;font-size:.95rem;font-weight:800;
+  transition:all .2s;
+}
+.btn-enviar:hover{opacity:.9;}
+.btn-enviar:disabled{background:var(--border);color:var(--text2);cursor:not-allowed;}
+
+/* ============================================================
+   COCINA — KANBAN
+   ============================================================ */
+#page-cocina{flex-direction:column;}
+.cocina-header{
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+  background:var(--bg2);
+}
+.cocina-header h2{font-size:1rem;font-weight:700;}
+.kanban-board{
+  display:flex;gap:12px;padding:12px;overflow-x:auto;overflow-y:hidden;flex:1;
+}
+.kanban-col{
+  min-width:260px;flex:1;display:flex;flex-direction:column;
+  background:var(--bg2);border-radius:var(--radius);border:1px solid var(--border);
+  overflow:hidden;max-height:100%;
+}
+.kanban-col-hdr{
+  padding:12px 14px;font-size:.82rem;font-weight:800;text-transform:uppercase;
+  letter-spacing:.8px;border-bottom:1px solid var(--border);flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.kanban-col-hdr .count{
+  background:var(--border);border-radius:20px;padding:2px 10px;
+  font-size:.75rem;font-weight:700;
+}
+.kanban-cards{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;}
+.kanban-card{
+  background:var(--card);border-radius:10px;padding:12px;
+  border:1px solid var(--border);transition:all .2s;
+}
+.kanban-card-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.kanban-card-title{font-size:.85rem;font-weight:800;}
+.kanban-card-time{font-size:.72rem;color:var(--text2);}
+.kanban-items{margin-bottom:10px;}
+.kanban-item-row{font-size:.8rem;padding:3px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;}
+.kanban-item-row:last-child{border-bottom:none;}
+.kanban-notes{font-size:.75rem;color:var(--yellow);font-style:italic;margin-bottom:8px;}
+.kanban-actions{display:flex;gap:6px;}
+.btn-kanban{
+  flex:1;padding:7px;border-radius:7px;border:none;font-size:.75rem;font-weight:700;
+  transition:all .2s;
+}
+.col-cola .kanban-col-hdr{color:var(--yellow);}
+.col-prep .kanban-col-hdr{color:var(--blue);}
+.col-listo .kanban-col-hdr{color:var(--green);}
+
+/* ============================================================
+   CAJERO
+   ============================================================ */
+#page-cajero{flex-direction:column;}
+.cajero-tabs{
+  display:flex;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg2);
+}
+.cajero-tab{
+  padding:13px 20px;font-size:.85rem;font-weight:700;border:none;
+  background:transparent;color:var(--text2);border-bottom:3px solid transparent;
+  transition:all .2s;
+}
+.cajero-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.cajero-pane{display:none;flex:1;overflow:hidden;}
+.cajero-pane.active{display:flex;}
+
+/* Pedidos pendientes */
+.pendientes-list{
+  flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;
+}
+.pendiente-card{
+  background:var(--card);border-radius:12px;padding:14px;border:1px solid var(--border);
+}
+.pendiente-card-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.pendiente-card-title{font-size:.9rem;font-weight:800;}
+.pendiente-items{margin-bottom:10px;}
+.pendiente-item-row{font-size:.82rem;display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border);}
+.pendiente-item-row:last-child{border-bottom:none;}
+.pendiente-total{font-weight:800;font-size:.95rem;text-align:right;margin-bottom:10px;color:var(--accent);}
+
+/* Panel de cobro */
+.cobro-panel{
+  width:min(320px,45vw);display:flex;flex-direction:column;
+  background:var(--bg3);border-left:1px solid var(--border);overflow:hidden;
+  flex-shrink:0;
+}
+@media(max-width:650px){
+  .cajero-pane{flex-direction:column;}
+  .cobro-panel{width:100%;border-left:none;border-top:1px solid var(--border);max-height:50vh;}
+}
+.cobro-hdr{
+  padding:12px;border-bottom:1px solid var(--border);font-weight:800;font-size:.9rem;
+  background:var(--bg2);flex-shrink:0;
+}
+.cobro-body{flex:1;overflow-y:auto;padding:12px;}
+.cobro-total-row{display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;margin-bottom:16px;}
+.cobro-total-amt{color:var(--accent);}
+.cobro-pago-label{font-size:.78rem;color:var(--text2);font-weight:700;text-transform:uppercase;margin-bottom:8px;}
+.pago-btns{display:flex;gap:8px;margin-bottom:14px;}
+.pago-btn{
+  flex:1;padding:10px 6px;border-radius:8px;border:2px solid var(--border);
+  background:transparent;color:var(--text2);font-size:.78rem;font-weight:700;
+  transition:all .2s;
+}
+.pago-btn.selected{background:var(--accent);border-color:var(--accent);color:#fff;}
+.cobro-efectivo-row{display:none;margin-bottom:12px;}
+.cobro-efectivo-row.visible{display:block;}
+.cobro-efectivo-row label{font-size:.78rem;color:var(--text2);font-weight:700;text-transform:uppercase;margin-bottom:5px;display:block;}
+.cobro-efectivo-row input{
+  width:100%;padding:10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);font-size:1rem;font-weight:700;
+}
+.cambio-row{
+  display:flex;justify-content:space-between;padding:10px;border-radius:8px;
+  background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);margin-bottom:12px;
+  font-weight:800;font-size:.95rem;
+}
+.cambio-row .cambio-val{color:var(--green);}
+.btn-cobrar{
+  width:100%;padding:14px;border-radius:10px;border:none;
+  background:var(--green);color:#fff;font-size:1rem;font-weight:800;
+  transition:all .2s;
+}
+.btn-cobrar:hover{opacity:.9;}
+.btn-cobrar:disabled{background:var(--border);color:var(--text2);cursor:not-allowed;}
+
+/* Para llevar (Cajero) — igual que mesero pero compacto */
+.para-llevar-wrap{display:flex;flex:1;overflow:hidden;}
+
+/* ============================================================
+   ADMIN — PESTAÑAS INTERNAS
+   ============================================================ */
+#page-admin{flex-direction:column;}
+.inner-tabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg2);overflow-x:auto;scrollbar-width:none;flex-shrink:0;}
+.inner-tabs::-webkit-scrollbar{display:none;}
+.inner-tab{padding:7px 14px;border-radius:20px;border:none;background:transparent;color:var(--text2);font-size:.8rem;font-weight:600;white-space:nowrap;transition:all .2s;}
+.inner-tab.active{background:var(--accent);color:#fff;}
+.inner-pane{display:none;flex:1;overflow-y:auto;padding:12px;}
+.inner-pane.active{display:block;}
+
+/* ============================================================
+   SOCIO — ANALÍTICA
+   ============================================================ */
+#page-socio{flex-direction:column;overflow-y:auto;}
+.socio-scroll{flex:1;overflow-y:auto;padding:16px;}
+
+/* ============================================================
+   FORM GRUPOS
+   ============================================================ */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:420px){.form-row{grid-template-columns:1fr;}}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:.78rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;}
+.form-group input,.form-group select,.form-group textarea{
+  width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-size:.9rem;
+}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--accent);}
+
+/* ============================================================
+   LOADER
+   ============================================================ */
+#loader{
+  position:fixed;inset:0;background:var(--bg);display:flex;
+  align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:16px;
+}
+.loader-spinner{
+  width:48px;height:48px;border:4px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loader-text{color:var(--text2);font-size:.9rem;}
+
+/* ============================================================
+   PRINT STYLES
+   ============================================================ */
+@media print{
+  #navbar,#loader,.modal-overlay{display:none!important;}
+  #print-area{display:block!important;}
+  body{background:#fff;color:#000;}
+}
+#print-area{display:none;font-family:'Courier New',monospace;font-size:11px;width:280px;margin:0 auto;}
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+.flex{display:flex;}.flex-col{flex-direction:column;}.gap-8{gap:8px;}.gap-12{gap:12px;}
+.mt-8{margin-top:8px;}.mt-12{margin-top:12px;}.mt-16{margin-top:16px;}
+.mb-8{margin-bottom:8px;}.mb-12{margin-bottom:12px;}
+.text-center{text-align:center;}.text-right{text-align:right;}
+.text-sm{font-size:.82rem;}.text-xs{font-size:.75rem;}.text-muted{color:var(--text2);}
+.font-bold{font-weight:700;}.font-black{font-weight:900;}
+.w-full{width:100%;}
+.section-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.section-hdr h3{font-size:.95rem;font-weight:800;}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:700;background:var(--border);color:var(--text2);}
+
+/* Mis pedidos (mesero) */
+.mis-pedidos-wrap{padding:12px;overflow-y:auto;flex:1;}
+.mis-pedidos-toggle{
+  display:flex;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg2);
+}
+.mp-tab{padding:11px 16px;font-size:.82rem;font-weight:700;border:none;background:transparent;color:var(--text2);border-bottom:3px solid transparent;transition:all .2s;}
+.mp-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* Notificación campana */
+.bell-wrap{position:relative;cursor:pointer;}
+.bell-badge{
+  position:absolute;top:-4px;right:-4px;background:var(--accent);
+  color:#fff;border-radius:50%;width:16px;height:16px;font-size:.6rem;
+  font-weight:900;display:flex;align-items:center;justify-content:center;
+}
+
+/* Configuración */
+.config-section{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:12px;border:1px solid var(--border);}
+.config-section h4{font-size:.85rem;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
+
+/* Rol colors */
+.rol-admin{color:#e74c3c;}
+.rol-socio{color:var(--purple);}
+.rol-mesero{color:var(--blue);}
+.rol-cocina{color:var(--orange);}
+.rol-cajero{color:var(--green);}
+
+/* Responsive helpers */
+@media(max-width:480px){
+  .prod-grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));}
+  .kanban-board{flex-direction:column;overflow-y:auto;overflow-x:hidden;}
+  .kanban-col{min-width:unset;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-spinner"></div>
+  <div class="loader-text">Conectando con Firebase...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen" style="display:none;">
+  <div class="login-box">
+    <div class="login-logo">
+      <span class="emoji">🍦</span>
+      <h1>MiNieve POS</h1>
+      <p>Sistema de punto de venta en la nube</p>
+    </div>
+    <label>Correo electrónico</label>
+    <input type="email" id="login-email" placeholder="correo@ejemplo.com" autocomplete="email">
+    <label>Contraseña</label>
+    <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+    <button class="btn-login" onclick="doLogin()">Entrar</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" style="display:none;">
+  <!-- NAVBAR -->
+  <nav id="navbar">
+    <div class="nav-brand">
+      <span>🍦</span>
+      <span>MiNieve POS</span>
+      <div class="dot" id="sync-dot" title="Conectado"></div>
+    </div>
+    <div class="nav-tabs" id="nav-tabs"></div>
+    <div class="nav-user">
+      <div class="nav-user-info">
+        <div class="nav-user-name" id="nav-name"></div>
+        <div class="nav-user-role" id="nav-role"></div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </nav>
+
+  <!-- PAGES -->
+  <div id="pages">
+
+    <!-- ==================== MESERO ==================== -->
+    <div class="page" id="page-mesero">
+      <div class="mesero-catalog">
+        <!-- Tabs: Catálogo / Mis Pedidos -->
+        <div class="mis-pedidos-toggle">
+          <button class="mp-tab active" onclick="showMeseroTab('catalogo')">🛒 Catálogo</button>
+          <button class="mp-tab" onclick="showMeseroTab('mispedidos')" id="tab-mispedidos">📋 Mis Pedidos <span id="mis-count" class="chip" style="margin-left:4px;font-size:.7rem;"></span></button>
+        </div>
+
+        <!-- CATÁLOGO -->
+        <div id="mesero-catalogo" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+          <div class="cat-filter" id="cat-filter-mesero">
+            <button class="cat-btn active" onclick="filterCatMesero('all')">Todos</button>
+          </div>
+          <div class="prod-grid" id="prod-grid-mesero"></div>
+        </div>
+
+        <!-- MIS PEDIDOS -->
+        <div id="mesero-mispedidos" style="display:none;flex:1;overflow:hidden;">
+          <div class="mis-pedidos-wrap" id="mis-pedidos-list"></div>
+        </div>
+      </div>
+
+      <!-- TICKET -->
+      <div class="ticket-panel">
+        <div class="tkt-hdr">
+          <div>
+            <div style="font-size:.7rem;color:var(--text2);margin-bottom:2px;">Mesa / Nombre</div>
+            <input id="mesa-input" placeholder="Ej: Mesa 3 o Juan"
+              style="background:transparent;border:none;color:var(--text);font-weight:700;font-size:.88rem;width:120px;outline:none;padding:0;">
+          </div>
+          <span class="badge badge-blue" id="ticket-items-count">0 items</span>
+        </div>
+        <div class="tkt-items" id="tkt-items">
+          <div class="tkt-empty">Toca un producto para agregar</div>
+        </div>
+        <div class="tkt-footer">
+          <div class="tkt-total">
+            <span>Total</span>
+            <span id="tkt-total-val">$0.00</span>
+          </div>
+          <button class="btn-enviar" id="btn-enviar" onclick="enviarACocina()" disabled>
+            🍳 Enviar a Cocina
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== COCINA ==================== -->
+    <div class="page" id="page-cocina">
+      <div class="cocina-header">
+        <h2>🍳 Pantalla de Cocina / Producción</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="badge badge-green" id="cocina-hora"></span>
+          <span class="chip" id="cocina-total-count">0 pedidos</span>
+        </div>
+      </div>
+      <div class="kanban-board">
+        <!-- En Cola -->
+        <div class="kanban-col col-cola">
+          <div class="kanban-col-hdr">
+            ⏳ En Cola
+            <span class="count" id="cnt-cola">0</span>
+          </div>
+          <div class="kanban-cards" id="col-cola-cards"></div>
+        </div>
+        <!-- En Preparación -->
+        <div class="kanban-col col-prep">
+          <div class="kanban-col-hdr">
+            🔥 En Preparación
+            <span class="count" id="cnt-prep">0</span>
+          </div>
+          <div class="kanban-cards" id="col-prep-cards"></div>
+        </div>
+        <!-- Listos -->
+        <div class="kanban-col col-listo">
+          <div class="kanban-col-hdr">
+            ✅ Listos para entregar
+            <span class="count" id="cnt-listo">0</span>
+          </div>
+          <div class="kanban-cards" id="col-listo-cards"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CAJERO ==================== -->
+    <div class="page" id="page-cajero">
+      <div class="cajero-tabs">
+        <button class="cajero-tab active" onclick="showCajeroTab('pendientes')">
+          📋 Pendientes de Cobro <span class="chip" id="cnt-pendientes" style="margin-left:4px;font-size:.7rem;">0</span>
+        </button>
+        <button class="cajero-tab" onclick="showCajeroTab('parallevar')">➕ Nuevo Para Llevar</button>
+      </div>
+
+      <!-- TAB: PENDIENTES -->
+      <div class="cajero-pane active" id="caj-pane-pendientes">
+        <div class="pendientes-list" id="pendientes-list">
+          <div class="tkt-empty" style="text-align:center;padding:40px 16px;color:var(--text2);">
+            No hay pedidos pendientes de cobro
+          </div>
+        </div>
+        <!-- Panel cobro fijo -->
+        <div class="cobro-panel" id="cobro-panel">
+          <div class="cobro-hdr">💳 Cobrar Pedido</div>
+          <div class="cobro-body" id="cobro-body">
+            <div style="text-align:center;color:var(--text2);padding:30px 0;font-size:.85rem;">
+              Selecciona un pedido para cobrar
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: PARA LLEVAR -->
+      <div class="cajero-pane" id="caj-pane-parallevar">
+        <div class="para-llevar-wrap">
+          <!-- Reutiliza lógica de catálogo -->
+          <div class="mesero-catalog" style="border-right:1px solid var(--border);">
+            <div class="cat-filter" id="cat-filter-cajero">
+              <button class="cat-btn active" onclick="filterCatCajero('all')">Todos</button>
+            </div>
+            <div class="prod-grid" id="prod-grid-cajero"></div>
+          </div>
+          <!-- Ticket cajero -->
+          <div class="ticket-panel">
+            <div class="tkt-hdr">
+              <div>
+                <div style="font-size:.7rem;color:var(--text2);">Nombre / Referencia</div>
+                <input id="pl-nombre" placeholder="Ej: Pedido para llevar"
+                  style="background:transparent;border:none;color:var(--text);font-weight:700;font-size:.88rem;width:130px;outline:none;padding:0;">
+              </div>
+              <span class="badge badge-orange">Para Llevar</span>
+            </div>
+            <div class="tkt-items" id="tkt-items-cajero">
+              <div class="tkt-empty">Toca un producto</div>
+            </div>
+            <div class="tkt-footer">
+              <div class="tkt-total">
+                <span>Total</span>
+                <span id="tkt-total-cajero">$0.00</span>
+              </div>
+              <button class="btn-enviar" id="btn-enviar-pl" onclick="enviarParaLlevar()" disabled>
+                🍳 Enviar a Cocina
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ADMIN ==================== -->
+    <div class="page" id="page-admin">
+      <div class="inner-tabs">
+        <button class="inner-tab active" onclick="showAdminTab('dashboard')">📊 Dashboard</button>
+        <button class="inner-tab" onclick="showAdminTab('productos')">📦 Productos</button>
+        <button class="inner-tab" onclick="showAdminTab('usuarios')">👥 Usuarios</button>
+        <button class="inner-tab" onclick="showAdminTab('ventas')">🧾 Ventas</button>
+        <button class="inner-tab" onclick="showAdminTab('gastos')">💸 Gastos</button>
+        <button class="inner-tab" onclick="showAdminTab('config')">⚙️ Config</button>
+      </div>
+      <div class="inner-pane active" id="admin-dashboard"></div>
+      <div class="inner-pane" id="admin-productos"></div>
+      <div class="inner-pane" id="admin-usuarios"></div>
+      <div class="inner-pane" id="admin-ventas"></div>
+      <div class="inner-pane" id="admin-gastos"></div>
+      <div class="inner-pane" id="admin-config"></div>
+    </div>
+
+    <!-- ==================== SOCIO ==================== -->
+    <div class="page" id="page-socio">
+      <div class="page-title">📈 Panel del Socio — Analítica Predictiva</div>
+      <div class="socio-scroll" id="socio-content"></div>
+    </div>
+
+  </div><!-- /pages -->
+</div><!-- /app -->
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- PRINT AREA -->
+<div id="print-area"></div>
+
+<!-- MODALES -->
+<!-- Modal producto -->
+<div class="modal-overlay" id="modal-producto">
+  <div class="modal">
+    <h3 id="modal-prod-title">Nuevo Producto</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Emoji / Ícono</label>
+        <input id="np-emoji" placeholder="🍦" maxlength="4">
+      </div>
+      <div class="form-group">
+        <label>Nombre</label>
+        <input id="np-name" placeholder="Nombre del producto">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Precio de venta</label>
+        <input id="np-precio" type="number" placeholder="0.00" min="0" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>Costo</label>
+        <input id="np-costo" type="number" placeholder="0.00" min="0" step="0.5">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Stock actual</label>
+        <input id="np-stock" type="number" placeholder="0" min="0">
+      </div>
+      <div class="form-group">
+        <label>Stock mínimo</label>
+        <input id="np-stockmin" type="number" placeholder="5" min="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Categoría</label>
+      <select id="np-cat-sel" onchange="handleCatSelect(this)">
+        <option value="">-- Selecciona --</option>
+      </select>
+      <input id="np-cat" placeholder="Escribe nueva categoría..." style="margin-top:6px;display:none;padding:10px 12px;width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.9rem;">
+    </div>
+    <div class="form-group">
+      <label>Disponible</label>
+      <select id="np-disponible">
+        <option value="1">Sí — aparece en catálogo</option>
+        <option value="0">No — oculto en catálogo</option>
+      </select>
+    </div>
+    <input type="hidden" id="np-id">
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveProducto()">💾 Guardar</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-producto')">Cancelar</button>
+      <button class="btn btn-danger" id="btn-del-prod" onclick="deleteProducto()" style="display:none;">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal usuario -->
+<div class="modal-overlay" id="modal-usuario">
+  <div class="modal">
+    <h3 id="modal-user-title">Nuevo Usuario</h3>
+    <div class="form-group">
+      <label>Nombre completo</label>
+      <input id="nu-nombre" placeholder="Nombre del empleado">
+    </div>
+    <div class="form-group">
+      <label>Correo electrónico</label>
+      <input id="nu-email" type="email" placeholder="correo@ejemplo.com">
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input id="nu-pass" type="password" placeholder="Mínimo 6 caracteres">
+    </div>
+    <div class="form-group">
+      <label>Rol</label>
+      <select id="nu-rol">
+        <option value="cajero">Cajero</option>
+        <option value="mesero">Mesero</option>
+        <option value="cocina">Cocina / Producción</option>
+        <option value="socio">Socio</option>
+        <option value="admin">Administrador</option>
+      </select>
+    </div>
+    <input type="hidden" id="nu-uid">
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveUsuario()">💾 Guardar</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-usuario')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal gasto -->
+<div class="modal-overlay" id="modal-gasto">
+  <div class="modal">
+    <h3>Registrar Gasto</h3>
+    <div class="form-group">
+      <label>Concepto</label>
+      <input id="ng-concepto" placeholder="Ej: Compra de ingredientes">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Monto</label>
+        <input id="ng-monto" type="number" placeholder="0.00" min="0" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>Categoría</label>
+        <select id="ng-cat">
+          <option>Insumos</option>
+          <option>Servicios</option>
+          <option>Nómina</option>
+          <option>Renta</option>
+          <option>Mantenimiento</option>
+          <option>Otro</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notas (opcional)</label>
+      <textarea id="ng-notas" rows="2" placeholder="Detalles adicionales..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveGasto()">💾 Guardar</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-gasto')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal cambio -->
+<div class="modal-overlay" id="modal-cambio">
+  <div class="modal" style="max-width:320px;">
+    <h3>💵 Cambio al cliente</h3>
+    <div style="text-align:center;margin:16px 0;">
+      <div style="font-size:.85rem;color:var(--text2);margin-bottom:4px;">Total a cobrar</div>
+      <div style="font-size:1.6rem;font-weight:900;color:var(--accent);" id="cambio-total"></div>
+    </div>
+    <div style="text-align:center;margin:16px 0;">
+      <div style="font-size:.85rem;color:var(--text2);margin-bottom:4px;">Recibido del cliente</div>
+      <div style="font-size:1.6rem;font-weight:900;color:var(--blue);" id="cambio-recibido"></div>
+    </div>
+    <div style="text-align:center;padding:16px;border-radius:12px;background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);">
+      <div style="font-size:.85rem;color:var(--text2);margin-bottom:4px;">Cambio a regresar</div>
+      <div style="font-size:2rem;font-weight:900;color:var(--green);" id="cambio-val">$0.00</div>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn btn-green w-full" onclick="closeModal('modal-cambio')">✓ Listo</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+// ============================================================
+// FIREBASE CONFIG — REEMPLAZA ESTOS VALORES con los de tu proyecto
+// en Firebase Console → Configuración del proyecto → Tus apps
+// ============================================================
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, doc, addDoc, setDoc, getDoc, getDocs,
+  updateDoc, deleteDoc, onSnapshot, query, where, orderBy, serverTimestamp, Timestamp }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+// ⚠️ REEMPLAZA CON TU CONFIG DE FIREBASE ⚠️
+const firebaseConfig = {
+  apiKey: "AIzaSyCWu17WBLnTIPxn96r6P5rV-XOPPbr7L20",
+  authDomain: "powitas-pos.firebaseapp.com",
+  projectId: "powitas-pos",
+  storageBucket: "powitas-pos.firebasestorage.app",
+  messagingSenderId: "1002048532283",
+  appId: "1:1002048532283:web:522d4c531e5b045350d11e"
+};
+
+// ============================================================
+// INICIALIZAR FIREBASE
+// ============================================================
+const fbApp  = initializeApp(firebaseConfig);
+const auth   = getAuth(fbApp);
+const db     = getFirestore(fbApp);
+
+// ============================================================
+// ESTADO GLOBAL
+// ============================================================
+let currentUser    = null;   // { uid, email, nombre, rol }
+let productos      = [];     // cache local de productos
+let cartMesero     = [];     // carrito del mesero
+let cartCajero     = [];     // carrito cajero para llevar
+let pedidoActivo   = null;   // pedido seleccionado en cajero
+let catMesero      = 'all';
+let catCajero      = 'all';
+let unsubs         = [];     // listeners Firestore para limpiar al logout
+
+const ROLES = {
+  admin:  { label:'Administrador', tabs:['mesero','cocina','cajero','admin','socio'], color:'rol-admin' },
+  socio:  { label:'Socio',         tabs:['socio'],                                   color:'rol-socio' },
+  mesero: { label:'Mesero',        tabs:['mesero'],                                  color:'rol-mesero' },
+  cocina: { label:'Cocina',        tabs:['cocina'],                                  color:'rol-cocina' },
+  cajero: { label:'Cajero',        tabs:['cajero'],                                  color:'rol-cajero' },
+};
+const TAB_LABELS = {
+  mesero:'🛒 Pedidos',  cocina:'🍳 Cocina',
+  cajero:'💳 Caja',     admin:'⚙️ Admin',  socio:'📈 Analítica',
+};
+
+// ============================================================
+// HELPERS
+// ============================================================
+function fmt(n){ return '$'+Number(n||0).toFixed(2); }
+function ts2str(ts){
+  if(!ts) return '';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+}
+function ts2date(ts){
+  if(!ts) return '';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleDateString('es-MX');
+}
+function elapsed(ts){
+  if(!ts) return '';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  const m = Math.floor((Date.now()-d)/60000);
+  if(m<1) return 'hace un momento';
+  if(m===1) return 'hace 1 min';
+  if(m<60) return `hace ${m} min`;
+  return `hace ${Math.floor(m/60)}h ${m%60}m`;
+}
+window.showToast = function(msg,type='ok'){
+  const c=document.getElementById('toast-container');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;t.textContent=msg;c.appendChild(t);
+  setTimeout(()=>t.remove(),3200);
+};
+window.openModal = function(id){ document.getElementById(id).classList.add('open'); };
+window.closeModal= function(id){ document.getElementById(id).classList.remove('open'); };
+// Click fuera del modal cierra
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// ============================================================
+// AUTH — LOGIN / LOGOUT
+// ============================================================
+window.doLogin = async function(){
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  errEl.textContent='';
+  if(!email||!pass){errEl.textContent='Ingresa correo y contraseña.';return;}
+  try{
+    await signInWithEmailAndPassword(auth,email,pass);
+    // onAuthStateChanged maneja el resto
+  }catch(e){
+    const msgs={
+      'auth/invalid-credential':'Correo o contraseña incorrectos.',
+      'auth/user-not-found':'Usuario no encontrado.',
+      'auth/wrong-password':'Contraseña incorrecta.',
+      'auth/too-many-requests':'Demasiados intentos. Espera un momento.',
+      'auth/network-request-failed':'Sin conexión a internet.',
+    };
+    errEl.textContent=msgs[e.code]||'Error al iniciar sesión. Intenta de nuevo.';
+  }
+};
+
+window.doLogout = async function(){
+  unsubs.forEach(u=>u());unsubs=[];
+  await signOut(auth);
+};
+
+// ============================================================
+// AUTH STATE
+// ============================================================
+onAuthStateChanged(auth, async(fbUser)=>{
+  if(!fbUser){
+    showApp(false);
+    document.getElementById('loader').style.display='none';
+    document.getElementById('login-screen').style.display='flex';
+    return;
+  }
+  // Cargar perfil del usuario desde Firestore
+  try{
+    const snap = await getDoc(doc(db,'usuarios',fbUser.uid));
+    if(!snap.exists()){
+      showToast('Usuario sin perfil. Contacta al administrador.','err');
+      await signOut(auth); return;
+    }
+    const data = snap.data();
+    currentUser = { uid:fbUser.uid, email:fbUser.email, nombre:data.nombre, rol:data.rol };
+    initApp();
+  }catch(e){
+    // Si no hay conexión, usa datos guardados localmente
+    const cached = localStorage.getItem('pos_user_'+fbUser.uid);
+    if(cached){
+      currentUser = JSON.parse(cached);
+      initApp();
+    }else{
+      document.getElementById('loader').style.display='none';
+      document.getElementById('login-screen').style.display='flex';
+      document.getElementById('login-error').textContent='Sin conexión. No se puede cargar el perfil.';
+      await signOut(auth);
+    }
+  }
+});
+
+// ============================================================
+// INIT APP
+// ============================================================
+function initApp(){
+  // Guardar perfil en cache local
+  localStorage.setItem('pos_user_'+currentUser.uid, JSON.stringify(currentUser));
+
+  document.getElementById('loader').style.display='none';
+  document.getElementById('login-screen').style.display='none';
+  showApp(true);
+
+  // Navbar
+  const rolInfo = ROLES[currentUser.rol]||ROLES.cajero;
+  document.getElementById('nav-name').textContent = currentUser.nombre;
+  document.getElementById('nav-role').textContent  = rolInfo.label;
+
+  // Construir tabs según rol
+  buildNavTabs(rolInfo.tabs);
+
+  // Cargar datos y listeners
+  cargarProductos();
+  if(rolInfo.tabs.includes('cocina')) initCocina();
+  if(rolInfo.tabs.includes('cajero')) initCajero();
+  if(rolInfo.tabs.includes('admin'))  initAdmin();
+  if(rolInfo.tabs.includes('socio'))  initSocio();
+
+  // Ir a primera tab disponible
+  gotoPage(rolInfo.tabs[0]);
+
+  // Reloj cocina
+  setInterval(()=>{
+    const el=document.getElementById('cocina-hora');
+    if(el) el.textContent=new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  },1000);
+}
+
+function showApp(visible){
+  document.getElementById('app').style.display = visible?'flex':'none';
+  document.getElementById('navbar').classList.toggle('visible',visible);
+  document.getElementById('pages').classList.toggle('visible',visible);
+}
+
+// ============================================================
+// NAVEGACIÓN
+// ============================================================
+function buildNavTabs(tabs){
+  const container = document.getElementById('nav-tabs');
+  container.innerHTML = tabs.map(t=>`
+    <button class="nav-tab" id="ntab-${t}" onclick="gotoPage('${t}')">
+      ${TAB_LABELS[t]||t}
+    </button>`).join('');
+}
+
+window.gotoPage = function(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  const pg = document.getElementById('page-'+name);
+  if(pg) pg.classList.add('active');
+  const nt = document.getElementById('ntab-'+name);
+  if(nt) nt.classList.add('active');
+  // Render dinámico
+  if(name==='admin') renderAdminDashboard();
+  if(name==='socio') renderSocio();
+};
+
+// ============================================================
+// PRODUCTOS — Cargar desde Firestore
+// ============================================================
+function cargarProductos(){
+  const q = query(collection(db,'productos'),orderBy('nombre'));
+  const unsub = onSnapshot(q, snap=>{
+    productos = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderCatalogoMesero();
+    renderCatalogoCajero();
+    renderAdminProductos();
+    checkLowStock();
+  });
+  unsubs.push(unsub);
+}
+
+function checkLowStock(){
+  const low = productos.filter(p=>p.stockActual!==undefined && p.stockActual<=p.stockMinimo);
+  const bell = document.getElementById('bell-badge');
+  if(bell) bell.textContent=low.length||'';
+}
+
+// ============================================================
+// CATÁLOGO MESERO
+// ============================================================
+function renderCatalogoMesero(){
+  const grid = document.getElementById('prod-grid-mesero');
+  if(!grid) return;
+  const cats  = [...new Set(productos.map(p=>p.categoria).filter(Boolean))];
+  const fbar  = document.getElementById('cat-filter-mesero');
+  if(fbar){
+    fbar.innerHTML = `<button class="cat-btn ${catMesero==='all'?'active':''}" onclick="filterCatMesero('all')">Todos</button>`
+      + cats.map(c=>`<button class="cat-btn ${catMesero===c?'active':''}" onclick="filterCatMesero('${c}')">${c}</button>`).join('');
+  }
+  const lista = catMesero==='all' ? productos : productos.filter(p=>p.categoria===catMesero);
+  grid.innerHTML = lista.filter(p=>p.disponible).map(p=>`
+    <div class="prod-card ${(p.stockActual!==undefined&&p.stockActual<=0)?'sin-stock':''}" onclick="addToCartMesero('${p.id}')">
+      <div class="prod-emoji">${p.emoji||'🍦'}</div>
+      <div class="prod-name">${p.nombre}</div>
+      <div class="prod-price">${fmt(p.precio)}</div>
+      ${p.stockActual!==undefined?`<div class="prod-stock">${p.stockActual<=0?'Sin stock':'Stock: '+p.stockActual}</div>`:''}
+    </div>`).join('') || '<div class="tkt-empty">Sin productos en esta categoría</div>';
+}
+
+window.filterCatMesero = function(cat){
+  catMesero=cat;renderCatalogoMesero();
+};
+
+// ============================================================
+// CARRITO MESERO
+// ============================================================
+window.addToCartMesero = function(id){
+  const prod = productos.find(p=>p.id===id);
+  if(!prod) return;
+  const existing = cartMesero.find(i=>i.id===id);
+  if(existing){ existing.qty++; }
+  else{ cartMesero.push({id,nombre:prod.nombre,precio:prod.precio,qty:1,emoji:prod.emoji||'🍦'}); }
+  renderTicketMesero();
+};
+
+function renderTicketMesero(){
+  const cont = document.getElementById('tkt-items');
+  const total = cartMesero.reduce((s,i)=>s+i.precio*i.qty,0);
+  document.getElementById('tkt-total-val').textContent = fmt(total);
+  document.getElementById('ticket-items-count').textContent = cartMesero.reduce((s,i)=>s+i.qty,0)+' items';
+  document.getElementById('btn-enviar').disabled = cartMesero.length===0;
+  if(!cartMesero.length){
+    cont.innerHTML='<div class="tkt-empty">Toca un producto para agregar</div>'; return;
+  }
+  cont.innerHTML = cartMesero.map(i=>`
+    <div class="tkt-item">
+      <span style="font-size:18px;">${i.emoji}</span>
+      <div class="tkt-item-name">${i.nombre}</div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="qtyMesero('${i.id}',-1)">−</button>
+        <span class="qty-num">${i.qty}</span>
+        <button class="qty-btn" onclick="qtyMesero('${i.id}',1)">+</button>
+      </div>
+      <div class="tkt-item-price">${fmt(i.precio*i.qty)}</div>
+    </div>`).join('');
+}
+
+window.qtyMesero = function(id,delta){
+  const i = cartMesero.findIndex(x=>x.id===id);
+  if(i<0) return;
+  cartMesero[i].qty+=delta;
+  if(cartMesero[i].qty<=0) cartMesero.splice(i,1);
+  renderTicketMesero();
+};
+
+// ============================================================
+// ENVIAR A COCINA (MESERO)
+// ============================================================
+window.enviarACocina = async function(){
+  if(!cartMesero.length){showToast('El carrito está vacío','warn');return;}
+  const mesa = document.getElementById('mesa-input').value.trim()||'Sin nombre';
+  const total = cartMesero.reduce((s,i)=>s+i.precio*i.qty,0);
+  try{
+    await addDoc(collection(db,'pedidos'),{
+      tipo:'mesa',
+      mesa,
+      items: cartMesero.map(i=>({id:i.id,nombre:i.nombre,qty:i.qty,precio:i.precio})),
+      estado:'cola',
+      total,
+      creadoPor: currentUser.uid,
+      creadoPorNombre: currentUser.nombre,
+      creadoEn: serverTimestamp(),
+    });
+    cartMesero=[];
+    document.getElementById('mesa-input').value='';
+    renderTicketMesero();
+    showToast('✅ Pedido enviado a cocina','ok');
+    showMeseroTab('mispedidos');
+  }catch(e){
+    showToast('Error al enviar pedido','err');
+    console.error(e);
+  }
+};
+
+// ============================================================
+// MIS PEDIDOS (MESERO)
+// ============================================================
+window.showMeseroTab = function(tab){
+  document.getElementById('mesero-catalogo').style.display = tab==='catalogo'?'flex':'none';
+  document.getElementById('mesero-mispedidos').style.display= tab==='mispedidos'?'flex':'none';
+  document.querySelectorAll('.mp-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector(`.mp-tab[onclick="showMeseroTab('${tab}')"]`).classList.add('active');
+  if(tab==='mispedidos') initMisPedidos();
+};
+
+let misPedidosUnsub = null;
+function initMisPedidos(){
+  if(misPedidosUnsub){ misPedidosUnsub(); misPedidosUnsub=null; }
+  const q = query(
+    collection(db,'pedidos'),
+    where('creadoPor','==',currentUser.uid),
+    where('estado','in',['cola','preparacion','listo','entregado']),
+    orderBy('creadoEn','desc')
+  );
+  misPedidosUnsub = onSnapshot(q, snap=>{
+    const pedidos = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderMisPedidos(pedidos);
+    const cnt = document.getElementById('mis-count');
+    if(cnt) cnt.textContent = pedidos.filter(p=>p.estado!=='entregado').length||'';
+  });
+}
+
+function renderMisPedidos(pedidos){
+  const cont = document.getElementById('mis-pedidos-list');
+  if(!pedidos.length){
+    cont.innerHTML='<div class="tkt-empty" style="padding:40px 0;text-align:center;">No tienes pedidos activos</div>'; return;
+  }
+  const estadoMap = {
+    cola:{label:'⏳ En cola',cls:'badge-yellow'},
+    preparacion:{label:'🔥 Preparando',cls:'badge-blue'},
+    listo:{label:'✅ Listo',cls:'badge-green'},
+    entregado:{label:'📦 Entregado',cls:'badge-purple'},
+  };
+  cont.innerHTML = pedidos.map(p=>{
+    const e = estadoMap[p.estado]||{label:p.estado,cls:'badge-red'};
+    return `<div class="pendiente-card">
+      <div class="pendiente-card-hdr">
+        <span class="pendiente-card-title">🪑 ${p.mesa}</span>
+        <span class="badge ${e.cls}">${e.label}</span>
+      </div>
+      <div class="pendiente-items">
+        ${(p.items||[]).map(i=>`<div class="pendiente-item-row"><span>${i.emoji||''}${i.nombre} ×${i.qty}</span></div>`).join('')}
+      </div>
+      <div class="text-xs text-muted">${ts2str(p.creadoEn)} · ${elapsed(p.creadoEn)}</div>
+      ${p.estado==='listo'?`<button class="btn btn-green btn-sm mt-8 w-full" onclick="marcarEntregado('${p.id}')">📦 Marcar como entregado</button>`:''}
+    </div>`;
+  }).join('');
+}
+
+window.marcarEntregado = async function(id){
+  await updateDoc(doc(db,'pedidos',id),{estado:'entregado',entregadoEn:serverTimestamp()});
+  showToast('Pedido marcado como entregado','ok');
+};
+
+// ============================================================
+// COCINA — KANBAN
+// ============================================================
+function initCocina(){
+  const q = query(
+    collection(db,'pedidos'),
+    where('estado','in',['cola','preparacion','listo']),
+    orderBy('creadoEn','asc')
+  );
+  const unsub = onSnapshot(q, snap=>{
+    const pedidos = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderKanban(pedidos);
+  });
+  unsubs.push(unsub);
+}
+
+function renderKanban(pedidos){
+  const cola  = pedidos.filter(p=>p.estado==='cola');
+  const prep  = pedidos.filter(p=>p.estado==='preparacion');
+  const listo = pedidos.filter(p=>p.estado==='listo');
+
+  document.getElementById('cnt-cola').textContent  = cola.length;
+  document.getElementById('cnt-prep').textContent  = prep.length;
+  document.getElementById('cnt-listo').textContent = listo.length;
+  document.getElementById('cocina-total-count').textContent = pedidos.length+' pedidos';
+
+  document.getElementById('col-cola-cards').innerHTML  = cola.map(p=>kanbanCard(p,'cola')).join('')||'<div class="tkt-empty" style="padding:20px;text-align:center;font-size:.8rem;">Sin pedidos</div>';
+  document.getElementById('col-prep-cards').innerHTML  = prep.map(p=>kanbanCard(p,'prep')).join('')||'<div class="tkt-empty" style="padding:20px;text-align:center;font-size:.8rem;">Sin pedidos</div>';
+  document.getElementById('col-listo-cards').innerHTML = listo.map(p=>kanbanCard(p,'listo')).join('')||'<div class="tkt-empty" style="padding:20px;text-align:center;font-size:.8rem;">Sin pedidos</div>';
+}
+
+function kanbanCard(p,col){
+  const tipoBadge = p.tipo==='parallevar'
+    ? '<span class="badge badge-orange" style="font-size:.65rem;">Para Llevar</span>'
+    : '<span class="badge badge-blue" style="font-size:.65rem;">Mesa</span>';
+  const acciones = col==='cola'
+    ? `<button class="btn-kanban" style="background:var(--blue);color:#fff;" onclick="avanzarPedido('${p.id}','preparacion')">🔥 Preparar</button>`
+    : col==='prep'
+    ? `<button class="btn-kanban" style="background:var(--green);color:#fff;" onclick="avanzarPedido('${p.id}','listo')">✅ Listo</button>`
+    : `<button class="btn-kanban" style="background:var(--border);color:var(--text2);" disabled>Esperando entrega</button>`;
+  return `
+    <div class="kanban-card">
+      <div class="kanban-card-hdr">
+        <span class="kanban-card-title">🪑 ${p.mesa||p.nombre||'—'}</span>
+        ${tipoBadge}
+      </div>
+      <div style="font-size:.7rem;color:var(--text2);margin-bottom:8px;">${elapsed(p.creadoEn)}</div>
+      <div class="kanban-items">
+        ${(p.items||[]).map(i=>`
+          <div class="kanban-item-row">
+            <span>${i.nombre} ×${i.qty}</span>
+          </div>`).join('')}
+      </div>
+      ${p.notas?`<div class="kanban-notes">📝 ${p.notas}</div>`:''}
+      <div class="kanban-actions">${acciones}</div>
+    </div>`;
+}
+
+window.avanzarPedido = async function(id,estado){
+  const upd = {estado, [`${estado}En`]: serverTimestamp()};
+  await updateDoc(doc(db,'pedidos',id), upd);
+};
+
+// ============================================================
+// CAJERO — INIT
+// ============================================================
+function initCajero(){
+  // Escuchar pedidos listos para cobrar (mesa: entregados, parallevar: listos)
+  const q = query(
+    collection(db,'pedidos'),
+    where('estado','in',['entregado','listo']),
+    where('tipo','in',['mesa','parallevar']),
+    orderBy('creadoEn','asc')
+  );
+  const unsub = onSnapshot(q, snap=>{
+    // Para llevar: estado=listo. Mesa: estado=entregado
+    const pendientes = snap.docs
+      .map(d=>({id:d.id,...d.data()}))
+      .filter(p=>(p.tipo==='mesa' && p.estado==='entregado') || (p.tipo==='parallevar' && p.estado==='listo'));
+    renderPendientes(pendientes);
+    document.getElementById('cnt-pendientes').textContent = pendientes.length||'';
+  });
+  unsubs.push(unsub);
+  renderCatalogoCajero();
+}
+
+function renderPendientes(pedidos){
+  const cont = document.getElementById('pendientes-list');
+  if(!pedidos.length){
+    cont.innerHTML='<div class="tkt-empty" style="text-align:center;padding:40px;">No hay pedidos pendientes de cobro</div>'; return;
+  }
+  cont.innerHTML = pedidos.map(p=>{
+    const tipo = p.tipo==='parallevar'
+      ? '<span class="badge badge-orange">Para Llevar</span>'
+      : '<span class="badge badge-blue">Mesa</span>';
+    return `<div class="pendiente-card" id="pend-${p.id}">
+      <div class="pendiente-card-hdr">
+        <span class="pendiente-card-title">🪑 ${p.mesa||p.nombre||'—'} ${tipo}</span>
+        <span class="text-xs text-muted">${ts2str(p.creadoEn)}</span>
+      </div>
+      <div class="pendiente-items">
+        ${(p.items||[]).map(i=>`
+          <div class="pendiente-item-row">
+            <span>${i.nombre} ×${i.qty}</span>
+            <span>${fmt(i.precio*i.qty)}</span>
+          </div>`).join('')}
+      </div>
+      <div class="pendiente-total">Total: ${fmt(p.total)}</div>
+      <button class="btn btn-primary btn-sm w-full" onclick="seleccionarPedido('${p.id}')">
+        💳 Cobrar este pedido
+      </button>
+    </div>`;
+  }).join('');
+}
+
+window.seleccionarPedido = function(id){
+  document.querySelectorAll('.pendiente-card').forEach(c=>c.style.borderColor='');
+  const el = document.getElementById('pend-'+id);
+  if(el) el.style.borderColor='var(--accent)';
+  const ped = null; // se recarga desde snapshot
+  // Buscar en DOM el total
+  pedidoActivo = id;
+  const totalEl = el?.querySelector('.pendiente-total')?.textContent?.match(/\$[\d.]+/);
+  const total = totalEl ? parseFloat(totalEl[0].replace('$','')) : 0;
+  renderCobro(id, total);
+};
+
+let cobroPagoMethod = '';
+
+function renderCobro(id, total){
+  cobroPagoMethod='';
+  const body = document.getElementById('cobro-body');
+  body.innerHTML=`
+    <div class="cobro-total-row">
+      <span>Total a cobrar</span>
+      <span class="cobro-total-amt">${fmt(total)}</span>
+    </div>
+    <div class="cobro-pago-label">Forma de pago</div>
+    <div class="pago-btns">
+      <button class="pago-btn" id="cpago-efectivo" onclick="setCobPago('efectivo',${total})">💵 Efectivo</button>
+      <button class="pago-btn" id="cpago-tarjeta"  onclick="setCobPago('tarjeta',${total})">💳 Tarjeta</button>
+      <button class="pago-btn" id="cpago-transfer" onclick="setCobPago('transferencia',${total})">📲 Transfer</button>
+    </div>
+    <div class="cobro-efectivo-row" id="cobro-efe-row">
+      <label>Recibido del cliente</label>
+      <input type="number" id="cobro-recibido" placeholder="0.00" min="${total}" step="1"
+        oninput="calcCambio(${total})" value="">
+    </div>
+    <div class="cambio-row" id="cobro-cambio-row" style="display:none;">
+      <span>Cambio</span>
+      <span class="cambio-val" id="cobro-cambio-val">$0.00</span>
+    </div>
+    <button class="btn-cobrar mt-8" id="btn-cobrar-final" onclick="cobrarPedido('${id}',${total})" disabled>
+      ✓ Registrar Cobro & Ticket
+    </button>`;
+}
+
+window.setCobPago = function(metodo,total){
+  cobroPagoMethod=metodo;
+  document.querySelectorAll('.pago-btn').forEach(b=>b.classList.remove('selected'));
+  document.getElementById('cpago-'+metodo)?.classList.add('selected');
+  const efeRow = document.getElementById('cobro-efe-row');
+  const camRow = document.getElementById('cobro-cambio-row');
+  if(metodo==='efectivo'){
+    efeRow.classList.add('visible');
+    camRow.style.display='flex';
+    document.getElementById('btn-cobrar-final').disabled=true;
+    document.getElementById('cobro-recibido').focus();
+  }else{
+    efeRow.classList.remove('visible');
+    camRow.style.display='none';
+    document.getElementById('btn-cobrar-final').disabled=false;
+  }
+};
+
+window.calcCambio = function(total){
+  const rec = parseFloat(document.getElementById('cobro-recibido').value)||0;
+  const cambio = rec-total;
+  document.getElementById('cobro-cambio-val').textContent = fmt(Math.max(0,cambio));
+  document.getElementById('btn-cobrar-final').disabled = rec<total;
+};
+
+window.cobrarPedido = async function(id,total){
+  if(!cobroPagoMethod){showToast('Selecciona la forma de pago','warn');return;}
+  const rec = cobroPagoMethod==='efectivo'?parseFloat(document.getElementById('cobro-recibido').value)||total:total;
+  const cambio = Math.max(0,rec-total);
+  try{
+    // Marcar pedido como pagado
+    await updateDoc(doc(db,'pedidos',id),{estado:'pagado',pagadoEn:serverTimestamp(),metodoPago:cobroPagoMethod});
+    // Registrar venta
+    const pedDoc = await getDoc(doc(db,'pedidos',id));
+    const ped = {id,...pedDoc.data()};
+    const ventaRef = await addDoc(collection(db,'ventas'),{
+      pedidoId:id, mesa:ped.mesa||ped.nombre||'—', tipo:ped.tipo,
+      items:ped.items, total, metodoPago:cobroPagoMethod,
+      recibido:rec, cambio, vendedorId:ped.creadoPor||currentUser.uid,
+      cajeroId:currentUser.uid, registradoEn:serverTimestamp(),
+    });
+    // Descontar stock
+    for(const item of (ped.items||[])){
+      const prodRef = doc(db,'productos',item.id);
+      const pSnap = await getDoc(prodRef);
+      if(pSnap.exists() && pSnap.data().stockActual!==undefined){
+        await updateDoc(prodRef,{stockActual: Math.max(0,(pSnap.data().stockActual||0)-item.qty)});
+      }
+    }
+    // Imprimir ticket
+    imprimirTicket({...ped,ventaId:ventaRef.id,metodoPago:cobroPagoMethod,cambio,recibido:rec});
+    // Mostrar cambio si es efectivo
+    if(cobroPagoMethod==='efectivo' && cambio>0){
+      document.getElementById('cambio-total').textContent=fmt(total);
+      document.getElementById('cambio-recibido').textContent=fmt(rec);
+      document.getElementById('cambio-val').textContent=fmt(cambio);
+      openModal('modal-cambio');
+    }
+    pedidoActivo=null;
+    document.getElementById('cobro-body').innerHTML='<div style="text-align:center;color:var(--text2);padding:30px 0;font-size:.85rem;">Selecciona un pedido para cobrar</div>';
+    showToast('✅ Cobro registrado','ok');
+  }catch(e){
+    showToast('Error al registrar cobro','err');console.error(e);
+  }
+};
+
+// ============================================================
+// CAJERO — TABS
+// ============================================================
+window.showCajeroTab = function(tab){
+  document.querySelectorAll('.cajero-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.cajero-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById('caj-pane-'+tab).classList.add('active');
+  document.querySelector(`.cajero-tab[onclick="showCajeroTab('${tab}')"]`).classList.add('active');
+};
+
+// ============================================================
+// CAJERO — CATÁLOGO PARA LLEVAR
+// ============================================================
+function renderCatalogoCajero(){
+  const grid = document.getElementById('prod-grid-cajero');
+  if(!grid) return;
+  const cats = [...new Set(productos.map(p=>p.categoria).filter(Boolean))];
+  const fbar = document.getElementById('cat-filter-cajero');
+  if(fbar){
+    fbar.innerHTML = `<button class="cat-btn ${catCajero==='all'?'active':''}" onclick="filterCatCajero('all')">Todos</button>`
+      + cats.map(c=>`<button class="cat-btn ${catCajero===c?'active':''}" onclick="filterCatCajero('${c}')">${c}</button>`).join('');
+  }
+  const lista = catCajero==='all' ? productos : productos.filter(p=>p.categoria===catCajero);
+  grid.innerHTML = lista.filter(p=>p.disponible).map(p=>`
+    <div class="prod-card ${(p.stockActual!==undefined&&p.stockActual<=0)?'sin-stock':''}" onclick="addToCartCajero('${p.id}')">
+      <div class="prod-emoji">${p.emoji||'🍦'}</div>
+      <div class="prod-name">${p.nombre}</div>
+      <div class="prod-price">${fmt(p.precio)}</div>
+      ${p.stockActual!==undefined?`<div class="prod-stock">${p.stockActual<=0?'Sin stock':'Stock: '+p.stockActual}</div>`:''}
+    </div>`).join('')||'<div class="tkt-empty">Sin productos</div>';
+}
+
+window.filterCatCajero = function(cat){ catCajero=cat; renderCatalogoCajero(); };
+
+window.addToCartCajero = function(id){
+  const prod=productos.find(p=>p.id===id);if(!prod)return;
+  const ex=cartCajero.find(i=>i.id===id);
+  if(ex)ex.qty++;else cartCajero.push({id,nombre:prod.nombre,precio:prod.precio,qty:1,emoji:prod.emoji||'🍦'});
+  renderTicketCajero();
+};
+
+function renderTicketCajero(){
+  const cont=document.getElementById('tkt-items-cajero');
+  const total=cartCajero.reduce((s,i)=>s+i.precio*i.qty,0);
+  document.getElementById('tkt-total-cajero').textContent=fmt(total);
+  document.getElementById('btn-enviar-pl').disabled=cartCajero.length===0;
+  if(!cartCajero.length){cont.innerHTML='<div class="tkt-empty">Toca un producto</div>';return;}
+  cont.innerHTML=cartCajero.map(i=>`
+    <div class="tkt-item">
+      <span style="font-size:18px;">${i.emoji}</span>
+      <div class="tkt-item-name">${i.nombre}</div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="qtyCajero('${i.id}',-1)">−</button>
+        <span class="qty-num">${i.qty}</span>
+        <button class="qty-btn" onclick="qtyCajero('${i.id}',1)">+</button>
+      </div>
+      <div class="tkt-item-price">${fmt(i.precio*i.qty)}</div>
+    </div>`).join('');
+}
+
+window.qtyCajero=function(id,delta){
+  const i=cartCajero.findIndex(x=>x.id===id);if(i<0)return;
+  cartCajero[i].qty+=delta;if(cartCajero[i].qty<=0)cartCajero.splice(i,1);
+  renderTicketCajero();
+};
+
+window.enviarParaLlevar=async function(){
+  if(!cartCajero.length){showToast('El carrito está vacío','warn');return;}
+  const nombre=document.getElementById('pl-nombre').value.trim()||'Para Llevar';
+  const total=cartCajero.reduce((s,i)=>s+i.precio*i.qty,0);
+  try{
+    await addDoc(collection(db,'pedidos'),{
+      tipo:'parallevar',nombre,
+      items:cartCajero.map(i=>({id:i.id,nombre:i.nombre,qty:i.qty,precio:i.precio})),
+      estado:'cola',total,
+      creadoPor:currentUser.uid,creadoPorNombre:currentUser.nombre,
+      creadoEn:serverTimestamp(),
+    });
+    cartCajero=[];document.getElementById('pl-nombre').value='';
+    renderTicketCajero();showToast('✅ Enviado a cocina','ok');
+    showCajeroTab('pendientes');
+  }catch(e){showToast('Error al enviar','err');console.error(e);}
+};
+
+// ============================================================
+// TICKET IMPRESIÓN
+// ============================================================
+function imprimirTicket(venta){
+  const config = JSON.parse(localStorage.getItem('pos_config')||'{}');
+  const biz = config.nombre||'Mi Negocio';
+  const dir = config.direccion||'';
+  const tel = config.telefono||'';
+  const rfc = config.rfc||'';
+  const footer = config.footer||'¡Gracias por su visita!';
+  const fecha = new Date().toLocaleString('es-MX');
+
+  const lineas = (venta.items||[]).map(i=>
+    `${i.nombre.substring(0,16).padEnd(16)} ${String(i.qty).padStart(2)} ${fmt(i.precio*i.qty).padStart(8)}`
+  ).join('\n');
+
+  const area = document.getElementById('print-area');
+  area.innerHTML=`
+    <div style="text-align:center;padding:4px 0;">
+      <div style="font-size:14px;font-weight:900;">${biz}</div>
+      ${dir?`<div>${dir}</div>`:''}
+      ${tel?`<div>Tel: ${tel}</div>`:''}
+      ${rfc?`<div>RFC: ${rfc}</div>`:''}
+      <div style="margin:4px 0;">--------------------------------</div>
+      <div style="text-align:left;">${fecha}</div>
+      <div style="text-align:left;">Mesa/Ref: ${venta.mesa||venta.nombre||'—'}</div>
+      <div style="text-align:left;">Cajero: ${currentUser.nombre}</div>
+      <div>--------------------------------</div>
+      <div style="text-align:left;white-space:pre;">PRODUCTO         QTY    TOTAL\n${lineas}</div>
+      <div>--------------------------------</div>
+      <div style="font-size:13px;font-weight:900;text-align:right;">TOTAL: ${fmt(venta.total)}</div>
+      <div style="text-align:right;">Pago: ${venta.metodoPago||'—'}</div>
+      ${venta.metodoPago==='efectivo'?`<div style="text-align:right;">Recibido: ${fmt(venta.recibido)}</div><div style="text-align:right;">Cambio: ${fmt(venta.cambio)}</div>`:''}
+      <div>--------------------------------</div>
+      <div style="text-align:center;">${footer}</div>
+    </div>`;
+  window.print();
+}
+
+// ============================================================
+// ADMIN — DASHBOARD
+// ============================================================
+function initAdmin(){
+  renderAdminProductos();
+  renderAdminUsuarios();
+  renderAdminVentas();
+  renderAdminGastos();
+  renderAdminConfig();
+}
+
+window.showAdminTab = function(tab){
+  document.querySelectorAll('.inner-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.inner-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById('admin-'+tab).classList.add('active');
+  document.querySelector(`.inner-tab[onclick="showAdminTab('${tab}')"]`).classList.add('active');
+  if(tab==='dashboard') renderAdminDashboard();
+  if(tab==='productos')  renderAdminProductos();
+  if(tab==='usuarios')   renderAdminUsuarios();
+  if(tab==='ventas')     renderAdminVentas();
+  if(tab==='gastos')     renderAdminGastos();
+  if(tab==='config')     renderAdminConfig();
+};
+
+async function renderAdminDashboard(){
+  const el = document.getElementById('admin-dashboard');
+  if(!el) return;
+  try{
+    // Ventas del día
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const q = query(collection(db,'ventas'),where('registradoEn','>=',Timestamp.fromDate(hoy)),orderBy('registradoEn','desc'));
+    const snap = await getDocs(q);
+    const ventas = snap.docs.map(d=>({id:d.id,...d.data()}));
+    const totalDia = ventas.reduce((s,v)=>s+v.total,0);
+    const countDia = ventas.length;
+    const efectivo = ventas.filter(v=>v.metodoPago==='efectivo').reduce((s,v)=>s+v.total,0);
+    const tarjeta  = ventas.filter(v=>v.metodoPago==='tarjeta').reduce((s,v)=>s+v.total,0);
+    const transfer = ventas.filter(v=>v.metodoPago==='transferencia').reduce((s,v)=>s+v.total,0);
+    const lowStock = productos.filter(p=>p.stockActual!==undefined&&p.stockActual<=p.stockMinimo);
+
+    el.innerHTML=`
+      <div class="stats-grid">
+        <div class="stat-card"><div class="label">Ventas hoy</div><div class="value">${fmt(totalDia)}</div><div class="sub">${countDia} transacciones</div></div>
+        <div class="stat-card"><div class="label">Efectivo</div><div class="value">${fmt(efectivo)}</div></div>
+        <div class="stat-card"><div class="label">Tarjeta</div><div class="value">${fmt(tarjeta)}</div></div>
+        <div class="stat-card"><div class="label">Transferencia</div><div class="value">${fmt(transfer)}</div></div>
+        <div class="stat-card"><div class="label">Productos</div><div class="value">${productos.length}</div></div>
+        <div class="stat-card"><div class="label">Stock bajo</div><div class="value" style="color:${lowStock.length?'var(--accent)':'var(--green)'}">${lowStock.length}</div></div>
+      </div>
+      ${lowStock.length?`<div style="background:rgba(233,69,96,.1);border:1px solid rgba(233,69,96,.3);border-radius:var(--radius);padding:12px;margin-bottom:12px;">
+        <div style="font-weight:800;margin-bottom:8px;color:var(--accent);">⚠️ Productos con stock bajo</div>
+        ${lowStock.map(p=>`<div style="font-size:.85rem;padding:3px 0;">• ${p.emoji||'📦'} ${p.nombre} — Stock: ${p.stockActual} (mín: ${p.stockMinimo})</div>`).join('')}
+      </div>`:''}
+      <div class="section-hdr mt-12"><h3>Últimas ventas</h3></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Hora</th><th>Mesa/Ref</th><th>Items</th><th>Total</th><th>Método</th></tr></thead>
+          <tbody>
+            ${ventas.slice(0,10).map(v=>`
+              <tr>
+                <td>${ts2str(v.registradoEn)}</td>
+                <td>${v.mesa||'—'}</td>
+                <td>${(v.items||[]).reduce((s,i)=>s+i.qty,0)}</td>
+                <td><b>${fmt(v.total)}</b></td>
+                <td><span class="badge ${v.metodoPago==='efectivo'?'badge-green':v.metodoPago==='tarjeta'?'badge-blue':'badge-purple'}">${v.metodoPago||'—'}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando dashboard</div>';}
+}
+
+// ============================================================
+// ADMIN — PRODUCTOS
+// ============================================================
+function renderAdminProductos(){
+  const el = document.getElementById('admin-productos');
+  if(!el) return;
+  el.innerHTML=`
+    <div class="section-hdr">
+      <h3>Productos (${productos.length})</h3>
+      <button class="btn btn-primary btn-sm" onclick="openModalProducto()">+ Agregar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Stock</th><th>Disp.</th><th></th></tr></thead>
+        <tbody>
+          ${productos.map(p=>`
+            <tr>
+              <td style="font-size:1.2rem;">${p.emoji||'📦'}</td>
+              <td><b>${p.nombre}</b></td>
+              <td>${p.categoria||'—'}</td>
+              <td>${fmt(p.precio)}</td>
+              <td>${p.costo?fmt(p.costo):'—'}</td>
+              <td>${p.stockActual!==undefined?p.stockActual:'—'}</td>
+              <td>${p.disponible?'<span class="badge badge-green">Sí</span>':'<span class="badge badge-red">No</span>'}</td>
+              <td><button class="btn btn-secondary btn-sm" onclick="openModalProducto('${p.id}')">✏️</button></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+window.openModalProducto = function(id){
+  document.getElementById('modal-prod-title').textContent = id?'Editar Producto':'Nuevo Producto';
+  document.getElementById('btn-del-prod').style.display = id?'':'none';
+  populateCatSelect('');
+  if(id){
+    const p = productos.find(x=>x.id===id);
+    if(!p) return;
+    document.getElementById('np-id').value=id;
+    document.getElementById('np-emoji').value=p.emoji||'';
+    document.getElementById('np-name').value=p.nombre||'';
+    document.getElementById('np-precio').value=p.precio||'';
+    document.getElementById('np-costo').value=p.costo||'';
+    document.getElementById('np-stock').value=p.stockActual!==undefined?p.stockActual:'';
+    document.getElementById('np-stockmin').value=p.stockMinimo!==undefined?p.stockMinimo:5;
+    document.getElementById('np-disponible').value=p.disponible?'1':'0';
+    populateCatSelect(p.categoria||'');
+  }else{
+    ['np-id','np-emoji','np-name','np-precio','np-costo','np-stock','np-stockmin','np-cat'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value='';});
+    document.getElementById('np-stockmin').value=5;
+    document.getElementById('np-disponible').value='1';
+  }
+  openModal('modal-producto');
+};
+
+function populateCatSelect(selected){
+  const sel = document.getElementById('np-cat-sel');
+  const cats = [...new Set(productos.map(p=>p.categoria).filter(Boolean))];
+  sel.innerHTML=`<option value="">-- Selecciona --</option>`
+    + cats.map(c=>`<option value="${c}" ${c===selected?'selected':''}>${c}</option>`).join('')
+    + `<option value="__nueva__">+ Nueva categoría...</option>`;
+  const inp = document.getElementById('np-cat');
+  if(selected && !cats.includes(selected)){
+    inp.style.display='block'; inp.value=selected;
+    sel.value='__nueva__';
+  }else{
+    inp.style.display='none'; inp.value='';
+  }
+}
+
+window.handleCatSelect = function(sel){
+  const inp=document.getElementById('np-cat');
+  if(sel.value==='__nueva__'){inp.style.display='block';inp.focus();}
+  else{inp.style.display='none';inp.value='';}
+};
+
+function getCatValue(){
+  const sel=document.getElementById('np-cat-sel');
+  if(sel.value==='__nueva__') return document.getElementById('np-cat').value.trim();
+  return sel.value||'';
+}
+
+window.saveProducto = async function(){
+  const id   = document.getElementById('np-id').value;
+  const data = {
+    emoji:      document.getElementById('np-emoji').value.trim()||'📦',
+    nombre:     document.getElementById('np-name').value.trim(),
+    precio:     parseFloat(document.getElementById('np-precio').value)||0,
+    costo:      parseFloat(document.getElementById('np-costo').value)||0,
+    stockActual:parseFloat(document.getElementById('np-stock').value)||0,
+    stockMinimo:parseFloat(document.getElementById('np-stockmin').value)||5,
+    categoria:  getCatValue(),
+    disponible: document.getElementById('np-disponible').value==='1',
+  };
+  if(!data.nombre){showToast('El nombre es requerido','warn');return;}
+  try{
+    if(id){ await updateDoc(doc(db,'productos',id),data); showToast('Producto actualizado','ok'); }
+    else  { await addDoc(collection(db,'productos'),data);  showToast('Producto agregado','ok'); }
+    closeModal('modal-producto');
+  }catch(e){showToast('Error al guardar','err');console.error(e);}
+};
+
+window.deleteProducto = async function(){
+  const id=document.getElementById('np-id').value;
+  if(!id) return;
+  if(!confirm('¿Eliminar este producto?')) return;
+  await deleteDoc(doc(db,'productos',id));
+  closeModal('modal-producto');
+  showToast('Producto eliminado','ok');
+};
+
+// ============================================================
+// ADMIN — USUARIOS
+// ============================================================
+async function renderAdminUsuarios(){
+  const el=document.getElementById('admin-usuarios');
+  if(!el) return;
+  try{
+    const snap=await getDocs(collection(db,'usuarios'));
+    const users=snap.docs.map(d=>({id:d.id,...d.data()}));
+    el.innerHTML=`
+      <div class="section-hdr">
+        <h3>Usuarios (${users.length})</h3>
+        <button class="btn btn-primary btn-sm" onclick="openModalUsuario()">+ Agregar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th></th></tr></thead>
+          <tbody>
+            ${users.map(u=>`<tr>
+              <td><b>${u.nombre}</b></td>
+              <td style="font-size:.8rem;">${u.email||'—'}</td>
+              <td><span class="badge badge-blue">${ROLES[u.rol]?.label||u.rol}</span></td>
+              <td><button class="btn btn-secondary btn-sm" onclick="openModalUsuario('${u.id}','${encodeURIComponent(JSON.stringify(u))}')">✏️</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando usuarios</div>';}
+}
+
+window.openModalUsuario = function(id,dataEnc){
+  document.getElementById('modal-user-title').textContent=id?'Editar Usuario':'Nuevo Usuario';
+  document.getElementById('nu-uid').value=id||'';
+  if(id && dataEnc){
+    const u=JSON.parse(decodeURIComponent(dataEnc));
+    document.getElementById('nu-nombre').value=u.nombre||'';
+    document.getElementById('nu-email').value=u.email||'';
+    document.getElementById('nu-pass').value='';
+    document.getElementById('nu-rol').value=u.rol||'cajero';
+  }else{
+    ['nu-nombre','nu-email','nu-pass'].forEach(x=>document.getElementById(x).value='');
+    document.getElementById('nu-rol').value='cajero';
+  }
+  openModal('modal-usuario');
+};
+
+window.saveUsuario = async function(){
+  const uid   = document.getElementById('nu-uid').value;
+  const nombre= document.getElementById('nu-nombre').value.trim();
+  const email = document.getElementById('nu-email').value.trim();
+  const pass  = document.getElementById('nu-pass').value;
+  const rol   = document.getElementById('nu-rol').value;
+  if(!nombre){showToast('El nombre es requerido','warn');return;}
+  try{
+    if(!uid){
+      // Crear usuario nuevo en Firebase Auth + Firestore
+      if(!email||!pass){showToast('Correo y contraseña requeridos','warn');return;}
+      if(pass.length<6){showToast('Contraseña mínimo 6 caracteres','warn');return;}
+      const cred = await createUserWithEmailAndPassword(auth,email,pass);
+      await setDoc(doc(db,'usuarios',cred.user.uid),{nombre,email,rol});
+      showToast('Usuario creado','ok');
+    }else{
+      // Solo actualizar perfil (no cambiar auth)
+      await updateDoc(doc(db,'usuarios',uid),{nombre,rol});
+      showToast('Usuario actualizado','ok');
+    }
+    closeModal('modal-usuario');
+    renderAdminUsuarios();
+  }catch(e){
+    const msgs={
+      'auth/email-already-in-use':'Este correo ya está registrado.',
+      'auth/invalid-email':'Correo inválido.',
+      'auth/weak-password':'Contraseña muy débil.',
+    };
+    showToast(msgs[e.code]||'Error al guardar usuario','err');
+  }
+};
+
+// ============================================================
+// ADMIN — VENTAS
+// ============================================================
+async function renderAdminVentas(){
+  const el=document.getElementById('admin-ventas');
+  if(!el) return;
+  try{
+    const q=query(collection(db,'ventas'),orderBy('registradoEn','desc'));
+    const snap=await getDocs(q);
+    const ventas=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const total=ventas.reduce((s,v)=>s+v.total,0);
+    el.innerHTML=`
+      <div class="stats-grid mb-12">
+        <div class="stat-card"><div class="label">Total acumulado</div><div class="value">${fmt(total)}</div></div>
+        <div class="stat-card"><div class="label">Transacciones</div><div class="value">${ventas.length}</div></div>
+        <div class="stat-card"><div class="label">Ticket promedio</div><div class="value">${ventas.length?fmt(total/ventas.length):'$0.00'}</div></div>
+      </div>
+      <div class="section-hdr"><h3>Historial de ventas</h3>
+        <button class="btn btn-secondary btn-sm" onclick="exportVentas()">📥 Exportar CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Hora</th><th>Mesa/Ref</th><th>Items</th><th>Total</th><th>Método</th></tr></thead>
+          <tbody>
+            ${ventas.map(v=>`<tr>
+              <td>${ts2date(v.registradoEn)}</td>
+              <td>${ts2str(v.registradoEn)}</td>
+              <td>${v.mesa||'—'}</td>
+              <td>${(v.items||[]).reduce((s,i)=>s+i.qty,0)}</td>
+              <td><b>${fmt(v.total)}</b></td>
+              <td><span class="badge ${v.metodoPago==='efectivo'?'badge-green':v.metodoPago==='tarjeta'?'badge-blue':'badge-purple'}">${v.metodoPago||'—'}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando ventas</div>';}
+}
+
+window.exportVentas=async function(){
+  const snap=await getDocs(query(collection(db,'ventas'),orderBy('registradoEn','desc')));
+  const ventas=snap.docs.map(d=>({id:d.id,...d.data()}));
+  let csv='﻿fecha,hora,mesa,items,total,metodo_pago\n';
+  ventas.forEach(v=>{
+    csv+=`${ts2date(v.registradoEn)},${ts2str(v.registradoEn)},"${v.mesa||''}",${(v.items||[]).reduce((s,i)=>s+i.qty,0)},${v.total},${v.metodoPago||''}\n`;
+  });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='ventas_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+};
+
+// ============================================================
+// ADMIN — GASTOS
+// ============================================================
+async function renderAdminGastos(){
+  const el=document.getElementById('admin-gastos');
+  if(!el) return;
+  try{
+    const q=query(collection(db,'gastos'),orderBy('creadoEn','desc'));
+    const snap=await getDocs(q);
+    const gastos=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const total=gastos.reduce((s,g)=>s+g.monto,0);
+    el.innerHTML=`
+      <div class="stats-grid mb-12">
+        <div class="stat-card"><div class="label">Total gastos</div><div class="value" style="color:var(--accent);">${fmt(total)}</div></div>
+        <div class="stat-card"><div class="label">Registros</div><div class="value">${gastos.length}</div></div>
+      </div>
+      <div class="section-hdr"><h3>Gastos</h3>
+        <button class="btn btn-primary btn-sm" onclick="openModal('modal-gasto')">+ Registrar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th></tr></thead>
+          <tbody>
+            ${gastos.map(g=>`<tr>
+              <td>${ts2date(g.creadoEn)}</td>
+              <td>${g.concepto}</td>
+              <td><span class="badge badge-orange">${g.categoria||'Otro'}</span></td>
+              <td><b>${fmt(g.monto)}</b></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando gastos</div>';}
+}
+
+window.saveGasto=async function(){
+  const concepto=document.getElementById('ng-concepto').value.trim();
+  const monto=parseFloat(document.getElementById('ng-monto').value)||0;
+  const categoria=document.getElementById('ng-cat').value;
+  const notas=document.getElementById('ng-notas').value.trim();
+  if(!concepto||!monto){showToast('Concepto y monto requeridos','warn');return;}
+  try{
+    await addDoc(collection(db,'gastos'),{concepto,monto,categoria,notas,
+      registradoPor:currentUser.uid,creadoEn:serverTimestamp()});
+    closeModal('modal-gasto');
+    showToast('Gasto registrado','ok');
+    renderAdminGastos();
+  }catch(e){showToast('Error al guardar','err');}
+};
+
+// ============================================================
+// ADMIN — CONFIG
+// ============================================================
+function renderAdminConfig(){
+  const el=document.getElementById('admin-config');
+  if(!el) return;
+  const c=JSON.parse(localStorage.getItem('pos_config')||'{}');
+  el.innerHTML=`
+    <div class="config-section">
+      <h4>Datos del negocio</h4>
+      <div class="form-group"><label>Nombre del negocio</label><input id="cfg-nombre" value="${c.nombre||''}"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Dirección</label><input id="cfg-dir" value="${c.direccion||''}"></div>
+        <div class="form-group"><label>Teléfono</label><input id="cfg-tel" value="${c.telefono||''}"></div>
+      </div>
+      <div class="form-group"><label>RFC</label><input id="cfg-rfc" value="${c.rfc||''}"></div>
+      <div class="form-group"><label>Mensaje de pie de ticket</label><input id="cfg-footer" value="${c.footer||'¡Gracias por su visita!'}"></div>
+      <button class="btn btn-primary" onclick="saveConfig()">💾 Guardar config</button>
+    </div>`;
+}
+
+window.saveConfig=function(){
+  const c={
+    nombre:   document.getElementById('cfg-nombre').value.trim(),
+    direccion:document.getElementById('cfg-dir').value.trim(),
+    telefono: document.getElementById('cfg-tel').value.trim(),
+    rfc:      document.getElementById('cfg-rfc').value.trim(),
+    footer:   document.getElementById('cfg-footer').value.trim(),
+  };
+  localStorage.setItem('pos_config',JSON.stringify(c));
+  showToast('Configuración guardada','ok');
+};
+
+// ============================================================
+// SOCIO — ANALÍTICA PREDICTIVA
+// ============================================================
+function initSocio(){ /* listener vacío — carga bajo demanda */ }
+
+async function renderSocio(){
+  const el=document.getElementById('socio-content');
+  if(!el) return;
+  el.innerHTML='<div style="text-align:center;padding:40px;color:var(--text2);">Cargando analítica...</div>';
+  try{
+    // Últimas 4 semanas de ventas
+    const desde=new Date();desde.setDate(desde.getDate()-28);
+    const q=query(collection(db,'ventas'),where('registradoEn','>=',Timestamp.fromDate(desde)),orderBy('registradoEn','asc'));
+    const snap=await getDocs(q);
+    const ventas=snap.docs.map(d=>({id:d.id,...d.data()}));
+
+    // Agrupar por día
+    const byDay={};
+    ventas.forEach(v=>{
+      const d=ts2date(v.registradoEn);
+      byDay[d]=(byDay[d]||0)+v.total;
+    });
+    const days=Object.keys(byDay).sort();
+    const vals=days.map(d=>byDay[d]);
+
+    // Media móvil 7 días
+    function movAvg(arr,w){return arr.map((_,i)=>{const sl=arr.slice(Math.max(0,i-w+1),i+1);return sl.reduce((a,b)=>a+b,0)/sl.length;});}
+    const ma7=movAvg(vals,7);
+
+    // Regresión lineal simple
+    function linReg(y){
+      const n=y.length;if(!n) return {m:0,b:0};
+      const x=y.map((_,i)=>i);
+      const sx=x.reduce((a,b)=>a+b,0);
+      const sy=y.reduce((a,b)=>a+b,0);
+      const sxy=x.map((xi,i)=>xi*y[i]).reduce((a,b)=>a+b,0);
+      const sx2=x.map(xi=>xi*xi).reduce((a,b)=>a+b,0);
+      const m=(n*sxy-sx*sy)/(n*sx2-sx*sx||1);
+      const b=(sy-m*sx)/n;
+      return {m,b};
+    }
+    const {m,b}=linReg(vals);
+    const pronostico=[1,2,3,4,5,6,7].map(i=>Math.max(0,b+m*(vals.length+i)));
+
+    // Top productos
+    const prodCount={};
+    ventas.forEach(v=>(v.items||[]).forEach(i=>{
+      prodCount[i.nombre]=(prodCount[i.nombre]||0)+i.qty;
+    }));
+    const topProds=Object.entries(prodCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+    // Sugerencia de compra (stock bajo)
+    const lowStock=productos.filter(p=>p.stockActual!==undefined&&p.stockActual<=p.stockMinimo);
+
+    el.innerHTML=`
+      <div class="stats-grid">
+        <div class="stat-card"><div class="label">Ventas (28 días)</div><div class="value">${fmt(vals.reduce((a,b)=>a+b,0))}</div></div>
+        <div class="stat-card"><div class="label">Promedio diario</div><div class="value">${vals.length?fmt(vals.reduce((a,b)=>a+b,0)/vals.length):'$0'}</div></div>
+        <div class="stat-card"><div class="label">Tendencia</div><div class="value" style="color:${m>=0?'var(--green)':'var(--accent)'}">${m>=0?'📈 Alza':'📉 Baja'}</div><div class="sub">${fmt(Math.abs(m))}/día</div></div>
+        <div class="stat-card"><div class="label">Pronóstico mañana</div><div class="value">${fmt(pronostico[0])}</div></div>
+      </div>
+
+      <div class="config-section mt-12">
+        <h4>📅 Pronóstico próximos 7 días (regresión lineal)</h4>
+        ${pronostico.map((v,i)=>{
+          const fecha=new Date();fecha.setDate(fecha.getDate()+i+1);
+          const label=fecha.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
+          const pct=Math.round(v/(Math.max(...pronostico)||1)*100);
+          return `<div style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:3px;">
+              <span>${label}</span><span style="font-weight:800;color:var(--accent);">${fmt(v)}</span>
+            </div>
+            <div style="height:6px;border-radius:3px;background:var(--border);">
+              <div style="height:6px;border-radius:3px;background:var(--accent);width:${pct}%;transition:width .4s;"></div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="config-section mt-12">
+        <h4>🏆 Top 5 productos (últimos 28 días)</h4>
+        ${topProds.map(([nom,qty],i)=>`
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;">
+            <span>${i+1}. ${nom}</span>
+            <span style="font-weight:800;color:var(--blue);">${qty} uds</span>
+          </div>`).join('')||'<div class="text-muted text-sm">Sin datos</div>'}
+      </div>
+
+      ${lowStock.length?`
+      <div class="config-section mt-12" style="border-color:rgba(243,156,18,.4);">
+        <h4 style="color:var(--yellow);">⚠️ Sugerencia de compra — Stock bajo</h4>
+        ${lowStock.map(p=>`
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;">
+            <span>${p.emoji||'📦'} ${p.nombre}</span>
+            <span style="color:var(--accent);">Stock: ${p.stockActual} / Mín: ${p.stockMinimo}</span>
+          </div>`).join('')}
+      </div>`:''}
+
+      <div class="config-section mt-12">
+        <h4>📊 Ventas diarias (últimos 28 días)</h4>
+        <div style="overflow-x:auto;">
+          <div style="display:flex;align-items:flex-end;gap:3px;height:80px;min-width:${days.length*18}px;">
+            ${vals.map((v,i)=>{
+              const max=Math.max(...vals)||1;
+              const h=Math.round((v/max)*70);
+              const maV=Math.round((ma7[i]/max)*70);
+              return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:12px;">
+                <div title="${days[i]}: ${fmt(v)}" style="width:100%;background:var(--accent);opacity:.7;border-radius:2px 2px 0 0;height:${h}px;"></div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div style="font-size:.7rem;color:var(--text2);text-align:center;margin-top:4px;">← 28 días →</div>
+        </div>
+      </div>`;
+  }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando analítica</div>';console.error(e);}
+}
+
+// Exponer funciones globales necesarias
+window.renderAdminDashboard=renderAdminDashboard;
+
+</script>
+</body>
+</html>
