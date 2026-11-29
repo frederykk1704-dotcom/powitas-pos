@@ -532,7 +532,7 @@ tr:hover td{background:rgba(255,255,255,.02);}
   <nav id="navbar">
     <div class="nav-brand">
       <span>🍦</span>
-      <span>MiNieve POS</span>
+      <span id="nav-brand-name">MiNieve POS</span>
       <div class="dot" id="sync-dot" title="Conectado"></div>
     </div>
     <div class="nav-tabs" id="nav-tabs"></div>
@@ -706,6 +706,7 @@ tr:hover td{background:rgba(255,255,255,.02);}
         <button class="inner-tab" onclick="showAdminTab('ventas')">🧾 Ventas</button>
         <button class="inner-tab" onclick="showAdminTab('gastos')">💸 Gastos</button>
         <button class="inner-tab" onclick="showAdminTab('config')">⚙️ Config</button>
+        <button class="inner-tab" onclick="showAdminTab('sucursales')">🏪 Sucursales</button>
       </div>
       <div class="inner-pane active" id="admin-dashboard"></div>
       <div class="inner-pane" id="admin-productos"></div>
@@ -713,6 +714,7 @@ tr:hover td{background:rgba(255,255,255,.02);}
       <div class="inner-pane" id="admin-ventas"></div>
       <div class="inner-pane" id="admin-gastos"></div>
       <div class="inner-pane" id="admin-config"></div>
+      <div class="inner-pane" id="admin-sucursales"></div>
     </div>
 
     <!-- ==================== SOCIO ==================== -->
@@ -814,10 +816,50 @@ tr:hover td{background:rgba(255,255,255,.02);}
         <option value="admin">Administrador</option>
       </select>
     </div>
+    <div class="form-group" id="nu-sucursal-group">
+      <label>Sucursal asignada</label>
+      <select id="nu-sucursal">
+        <option value="">— Sin sucursal específica (Admin/Socio) —</option>
+      </select>
+    </div>
     <input type="hidden" id="nu-uid">
     <div class="modal-actions">
       <button class="btn btn-primary" onclick="saveUsuario()">💾 Guardar</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-usuario')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal sucursal -->
+<div class="modal-overlay" id="modal-sucursal">
+  <div class="modal">
+    <h3 id="modal-suc-title">Nueva Sucursal</h3>
+    <div class="form-group">
+      <label>Nombre del establecimiento</label>
+      <input id="ns-nombre" placeholder="Ej: Sucursal Centro">
+    </div>
+    <div class="form-group">
+      <label>Dirección</label>
+      <input id="ns-dir" placeholder="Calle, número, colonia">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Teléfono</label>
+        <input id="ns-tel" placeholder="55 1234 5678">
+      </div>
+      <div class="form-group">
+        <label>RFC (opcional)</label>
+        <input id="ns-rfc" placeholder="XXXX000000XXX">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Pie de ticket (mensaje en recibo)</label>
+      <input id="ns-footer" placeholder="Ej: ¡Gracias por su visita!">
+    </div>
+    <input type="hidden" id="ns-uid">
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveSucursal()">💾 Guardar</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-sucursal')">Cancelar</button>
     </div>
   </div>
 </div>
@@ -913,7 +955,7 @@ const db     = getFirestore(fbApp);
 // ============================================================
 // ESTADO GLOBAL
 // ============================================================
-let currentUser    = null;   // { uid, email, nombre, rol }
+let currentUser    = null;   // { uid, email, nombre, rol, sucursalId }
 let productos      = [];     // cache local de productos
 let cartMesero     = [];     // carrito del mesero
 let cartCajero     = [];     // carrito cajero para llevar
@@ -921,6 +963,8 @@ let pedidoActivo   = null;   // pedido seleccionado en cajero
 let catMesero      = 'all';
 let catCajero      = 'all';
 let unsubs         = [];     // listeners Firestore para limpiar al logout
+let sucursales     = [];     // cache de sucursales (admin)
+let filtroSucursal = 'all'; // para reportes admin/socio
 
 const ROLES = {
   admin:  { label:'Administrador', tabs:['mesero','cocina','cajero','admin','socio'], color:'rol-admin' },
@@ -1015,7 +1059,7 @@ onAuthStateChanged(auth, async(fbUser)=>{
       await signOut(auth); return;
     }
     const data = snap.data();
-    currentUser = { uid:fbUser.uid, email:fbUser.email, nombre:data.nombre, rol:data.rol };
+    currentUser = { uid:fbUser.uid, email:fbUser.email, nombre:data.nombre, rol:data.rol, sucursalId:data.sucursalId||null };
     initApp();
   }catch(e){
     // Si no hay conexión, usa datos guardados localmente
@@ -1052,11 +1096,13 @@ function initApp(){
   buildNavTabs(rolInfo.tabs);
 
   // Cargar datos y listeners
-  cargarProductos();
-  if(rolInfo.tabs.includes('cocina')) initCocina();
-  if(rolInfo.tabs.includes('cajero')) initCajero();
-  if(rolInfo.tabs.includes('admin'))  initAdmin();
-  if(rolInfo.tabs.includes('socio'))  initSocio();
+  cargarSucursales().then(()=>{
+    cargarProductos();
+    if(rolInfo.tabs.includes('cocina')) initCocina();
+    if(rolInfo.tabs.includes('cajero')) initCajero();
+    if(rolInfo.tabs.includes('admin'))  initAdmin();
+    if(rolInfo.tabs.includes('socio'))  initSocio();
+  });
 
   // Ir a primera tab disponible
   gotoPage(rolInfo.tabs[0]);
@@ -1098,10 +1144,106 @@ window.gotoPage = function(name){
 };
 
 // ============================================================
+// SUCURSALES — Cargar desde Firestore
+// ============================================================
+async function cargarSucursales(){
+  try{
+    const snap = await getDocs(collection(db,'sucursales'));
+    sucursales = snap.docs.map(d=>({id:d.id,...d.data()}));
+    // Mostrar nombre de sucursal en navbar si aplica
+    if(currentUser.sucursalId){
+      const suc = sucursales.find(s=>s.id===currentUser.sucursalId);
+      const brandEl = document.getElementById('nav-brand-name');
+      if(brandEl && suc) brandEl.textContent = suc.nombre;
+    }
+  }catch(e){ sucursales=[]; }
+}
+
+// ============================================================
+// ADMIN — SUCURSALES
+// ============================================================
+async function renderAdminSucursales(){
+  const el=document.getElementById('admin-sucursales');
+  if(!el) return;
+  await cargarSucursales();
+  el.innerHTML=`
+    <div class="section-hdr">
+      <h3>Sucursales (${sucursales.length})</h3>
+      <button class="btn btn-primary btn-sm" onclick="openModalSucursal()">+ Agregar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Nombre</th><th>Dirección</th><th>Teléfono</th><th></th></tr></thead>
+        <tbody>
+          ${sucursales.map(s=>`<tr>
+            <td><b>${s.nombre}</b></td>
+            <td style="font-size:.8rem;">${s.direccion||'—'}</td>
+            <td style="font-size:.8rem;">${s.telefono||'—'}</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="openModalSucursal('${s.id}','${encodeURIComponent(JSON.stringify(s))}')">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteSucursal('${s.id}')">🗑</button></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+window.openModalSucursal = function(id,dataEnc){
+  document.getElementById('modal-suc-title').textContent=id?'Editar Sucursal':'Nueva Sucursal';
+  document.getElementById('ns-uid').value=id||'';
+  if(id && dataEnc){
+    const s=JSON.parse(decodeURIComponent(dataEnc));
+    document.getElementById('ns-nombre').value=s.nombre||'';
+    document.getElementById('ns-dir').value=s.direccion||'';
+    document.getElementById('ns-tel').value=s.telefono||'';
+    document.getElementById('ns-rfc').value=s.rfc||'';
+    document.getElementById('ns-footer').value=s.footer||'';
+  }else{
+    ['ns-nombre','ns-dir','ns-tel','ns-rfc','ns-footer'].forEach(x=>document.getElementById(x).value='');
+  }
+  openModal('modal-sucursal');
+};
+
+window.saveSucursal = async function(){
+  const id     = document.getElementById('ns-uid').value;
+  const nombre = document.getElementById('ns-nombre').value.trim();
+  const dir    = document.getElementById('ns-dir').value.trim();
+  const tel    = document.getElementById('ns-tel').value.trim();
+  const rfc    = document.getElementById('ns-rfc').value.trim();
+  const footer = document.getElementById('ns-footer').value.trim();
+  if(!nombre){showToast('El nombre es requerido','warn');return;}
+  try{
+    if(id){
+      await updateDoc(doc(db,'sucursales',id),{nombre,direccion:dir,telefono:tel,rfc,footer});
+      showToast('Sucursal actualizada','ok');
+    }else{
+      await addDoc(collection(db,'sucursales'),{nombre,direccion:dir,telefono:tel,rfc,footer,creadoEn:serverTimestamp()});
+      showToast('Sucursal creada','ok');
+    }
+    closeModal('modal-sucursal');
+    renderAdminSucursales();
+  }catch(e){showToast('Error al guardar','err');}
+};
+
+window.deleteSucursal = async function(id){
+  if(!confirm('¿Eliminar esta sucursal? Los datos asociados NO se eliminarán.')) return;
+  await deleteDoc(doc(db,'sucursales',id));
+  showToast('Sucursal eliminada','ok');
+  renderAdminSucursales();
+};
+
+// ============================================================
 // PRODUCTOS — Cargar desde Firestore
 // ============================================================
 function cargarProductos(){
-  const q = query(collection(db,'productos'),orderBy('nombre'));
+  // Filtrar por sucursal del usuario (admin ve todas si filtroSucursal='all')
+  const esAdmin = currentUser.rol==='admin'||currentUser.rol==='socio';
+  const sucId = esAdmin ? null : currentUser.sucursalId;
+  let q;
+  if(sucId){
+    q = query(collection(db,'productos'),where('sucursalId','==',sucId),orderBy('nombre'));
+  }else{
+    q = query(collection(db,'productos'),orderBy('nombre'));
+  }
   const unsub = onSnapshot(q, snap=>{
     productos = snap.docs.map(d=>({id:d.id,...d.data()}));
     renderCatalogoMesero();
@@ -1196,6 +1338,7 @@ window.enviarACocina = async function(){
   try{
     await addDoc(collection(db,'pedidos'),{
       tipo:'mesa',
+      sucursalId: currentUser.sucursalId||'default',
       mesa,
       items: cartMesero.map(i=>({id:i.id,nombre:i.nombre,qty:i.qty,precio:i.precio})),
       estado:'cola',
@@ -1279,8 +1422,10 @@ window.marcarEntregado = async function(id){
 // COCINA — KANBAN
 // ============================================================
 function initCocina(){
+  const sucId = currentUser.sucursalId||'default';
   const q = query(
     collection(db,'pedidos'),
+    where('sucursalId','==',sucId),
     where('estado','in',['cola','preparacion','listo']),
     orderBy('creadoEn','asc')
   );
@@ -1343,8 +1488,10 @@ window.avanzarPedido = async function(id,estado){
 // ============================================================
 function initCajero(){
   // Escuchar pedidos listos para cobrar (mesa: entregados, parallevar: listos)
+  const sucId = currentUser.sucursalId||'default';
   const q = query(
     collection(db,'pedidos'),
+    where('sucursalId','==',sucId),
     where('estado','in',['entregado','listo']),
     where('tipo','in',['mesa','parallevar']),
     orderBy('creadoEn','asc')
@@ -1471,7 +1618,8 @@ window.cobrarPedido = async function(id,total){
       pedidoId:id, mesa:ped.mesa||ped.nombre||'—', tipo:ped.tipo,
       items:ped.items, total, metodoPago:cobroPagoMethod,
       recibido:rec, cambio, vendedorId:ped.creadoPor||currentUser.uid,
-      cajeroId:currentUser.uid, registradoEn:serverTimestamp(),
+      cajeroId:currentUser.uid, sucursalId:ped.sucursalId||currentUser.sucursalId||'default',
+      registradoEn:serverTimestamp(),
     });
     // Descontar stock
     for(const item of (ped.items||[])){
@@ -1571,6 +1719,7 @@ window.enviarParaLlevar=async function(){
   try{
     await addDoc(collection(db,'pedidos'),{
       tipo:'parallevar',nombre,
+      sucursalId: currentUser.sucursalId||'default',
       items:cartCajero.map(i=>({id:i.id,nombre:i.nombre,qty:i.qty,precio:i.precio})),
       estado:'cola',total,
       creadoPor:currentUser.uid,creadoPorNombre:currentUser.nombre,
@@ -1627,6 +1776,7 @@ function imprimirTicket(venta){
 function initAdmin(){
   renderAdminProductos();
   renderAdminUsuarios();
+  renderAdminSucursales();
   renderAdminVentas();
   renderAdminGastos();
   renderAdminConfig();
@@ -1637,12 +1787,13 @@ window.showAdminTab = function(tab){
   document.querySelectorAll('.inner-pane').forEach(p=>p.classList.remove('active'));
   document.getElementById('admin-'+tab).classList.add('active');
   document.querySelector(`.inner-tab[onclick="showAdminTab('${tab}')"]`).classList.add('active');
-  if(tab==='dashboard') renderAdminDashboard();
-  if(tab==='productos')  renderAdminProductos();
-  if(tab==='usuarios')   renderAdminUsuarios();
-  if(tab==='ventas')     renderAdminVentas();
-  if(tab==='gastos')     renderAdminGastos();
-  if(tab==='config')     renderAdminConfig();
+  if(tab==='dashboard')   renderAdminDashboard();
+  if(tab==='productos')   renderAdminProductos();
+  if(tab==='usuarios')    renderAdminUsuarios();
+  if(tab==='sucursales')  renderAdminSucursales();
+  if(tab==='ventas')      renderAdminVentas();
+  if(tab==='gastos')      renderAdminGastos();
+  if(tab==='config')      renderAdminConfig();
 };
 
 async function renderAdminDashboard(){
@@ -1790,7 +1941,7 @@ window.saveProducto = async function(){
   if(!data.nombre){showToast('El nombre es requerido','warn');return;}
   try{
     if(id){ await updateDoc(doc(db,'productos',id),data); showToast('Producto actualizado','ok'); }
-    else  { await addDoc(collection(db,'productos'),data);  showToast('Producto agregado','ok'); }
+    else  { await addDoc(collection(db,'productos'),{...data, sucursalId:currentUser.sucursalId||'default'});  showToast('Producto agregado','ok'); }
     closeModal('modal-producto');
   }catch(e){showToast('Error al guardar','err');console.error(e);}
 };
@@ -1837,25 +1988,36 @@ async function renderAdminUsuarios(){
 window.openModalUsuario = function(id,dataEnc){
   document.getElementById('modal-user-title').textContent=id?'Editar Usuario':'Nuevo Usuario';
   document.getElementById('nu-uid').value=id||'';
+  // Poblar select de sucursales
+  const sucSel=document.getElementById('nu-sucursal');
+  sucSel.innerHTML='<option value="">— Sin sucursal específica (Admin/Socio) —</option>';
+  sucursales.forEach(s=>{
+    const opt=document.createElement('option');
+    opt.value=s.id; opt.textContent=s.nombre;
+    sucSel.appendChild(opt);
+  });
   if(id && dataEnc){
     const u=JSON.parse(decodeURIComponent(dataEnc));
     document.getElementById('nu-nombre').value=u.nombre||'';
     document.getElementById('nu-email').value=u.email||'';
     document.getElementById('nu-pass').value='';
     document.getElementById('nu-rol').value=u.rol||'cajero';
+    sucSel.value=u.sucursalId||'';
   }else{
     ['nu-nombre','nu-email','nu-pass'].forEach(x=>document.getElementById(x).value='');
     document.getElementById('nu-rol').value='cajero';
+    sucSel.value='';
   }
   openModal('modal-usuario');
 };
 
 window.saveUsuario = async function(){
-  const uid   = document.getElementById('nu-uid').value;
-  const nombre= document.getElementById('nu-nombre').value.trim();
-  const email = document.getElementById('nu-email').value.trim();
-  const pass  = document.getElementById('nu-pass').value;
-  const rol   = document.getElementById('nu-rol').value;
+  const uid       = document.getElementById('nu-uid').value;
+  const nombre    = document.getElementById('nu-nombre').value.trim();
+  const email     = document.getElementById('nu-email').value.trim();
+  const pass      = document.getElementById('nu-pass').value;
+  const rol       = document.getElementById('nu-rol').value;
+  const sucursalId= document.getElementById('nu-sucursal').value||null;
   if(!nombre){showToast('El nombre es requerido','warn');return;}
   try{
     if(!uid){
@@ -1863,11 +2025,11 @@ window.saveUsuario = async function(){
       if(!email||!pass){showToast('Correo y contraseña requeridos','warn');return;}
       if(pass.length<6){showToast('Contraseña mínimo 6 caracteres','warn');return;}
       const cred = await createUserWithEmailAndPassword(auth,email,pass);
-      await setDoc(doc(db,'usuarios',cred.user.uid),{nombre,email,rol});
+      await setDoc(doc(db,'usuarios',cred.user.uid),{nombre,email,rol,sucursalId});
       showToast('Usuario creado','ok');
     }else{
       // Solo actualizar perfil (no cambiar auth)
-      await updateDoc(doc(db,'usuarios',uid),{nombre,rol});
+      await updateDoc(doc(db,'usuarios',uid),{nombre,rol,sucursalId});
       showToast('Usuario actualizado','ok');
     }
     closeModal('modal-usuario');
@@ -1885,28 +2047,45 @@ window.saveUsuario = async function(){
 // ============================================================
 // ADMIN — VENTAS
 // ============================================================
-async function renderAdminVentas(){
+async function renderAdminVentas(sucFiltro){
   const el=document.getElementById('admin-ventas');
   if(!el) return;
+  // Selector de sucursal
+  if(sucFiltro===undefined) sucFiltro=filtroSucursal;
+  const sucOpts=sucursales.map(s=>`<option value="${s.id}" ${sucFiltro===s.id?'selected':''}>${s.nombre}</option>`).join('');
   try{
-    const q=query(collection(db,'ventas'),orderBy('registradoEn','desc'));
-    const snap=await getDocs(q);
+    let snap;
+    if(sucFiltro && sucFiltro!=='all'){
+      snap=await getDocs(query(collection(db,'ventas'),where('sucursalId','==',sucFiltro),orderBy('registradoEn','desc')));
+    }else{
+      snap=await getDocs(query(collection(db,'ventas'),orderBy('registradoEn','desc')));
+    }
     const ventas=snap.docs.map(d=>({id:d.id,...d.data()}));
     const total=ventas.reduce((s,v)=>s+v.total,0);
+    const getNombreSuc=(id)=>{ const s=sucursales.find(x=>x.id===id); return s?s.nombre:(id||'—'); };
     el.innerHTML=`
+      <div class="section-hdr mb-12">
+        <h3>Ventas</h3>
+        <select onchange="renderAdminVentas(this.value)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.9rem;">
+          <option value="all" ${sucFiltro==='all'?'selected':''}>🏪 Todas las sucursales</option>
+          ${sucOpts}
+        </select>
+      </div>
       <div class="stats-grid mb-12">
         <div class="stat-card"><div class="label">Total acumulado</div><div class="value">${fmt(total)}</div></div>
         <div class="stat-card"><div class="label">Transacciones</div><div class="value">${ventas.length}</div></div>
         <div class="stat-card"><div class="label">Ticket promedio</div><div class="value">${ventas.length?fmt(total/ventas.length):'$0.00'}</div></div>
       </div>
-      <div class="section-hdr"><h3>Historial de ventas</h3>
-        <button class="btn btn-secondary btn-sm" onclick="exportVentas()">📥 Exportar CSV</button>
+      <div class="section-hdr">
+        <h3>Historial</h3>
+        <button class="btn btn-secondary btn-sm" onclick="exportVentas('${sucFiltro}')">📥 Exportar CSV</button>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Fecha</th><th>Hora</th><th>Mesa/Ref</th><th>Items</th><th>Total</th><th>Método</th></tr></thead>
+          <thead><tr><th>Sucursal</th><th>Fecha</th><th>Hora</th><th>Mesa/Ref</th><th>Items</th><th>Total</th><th>Método</th></tr></thead>
           <tbody>
             ${ventas.map(v=>`<tr>
+              <td><span class="badge badge-blue" style="font-size:.75rem;">${getNombreSuc(v.sucursalId)}</span></td>
               <td>${ts2date(v.registradoEn)}</td>
               <td>${ts2str(v.registradoEn)}</td>
               <td>${v.mesa||'—'}</td>
@@ -1920,12 +2099,19 @@ async function renderAdminVentas(){
   }catch(e){el.innerHTML='<div class="tkt-empty">Error cargando ventas</div>';}
 }
 
-window.exportVentas=async function(){
-  const snap=await getDocs(query(collection(db,'ventas'),orderBy('registradoEn','desc')));
+window.exportVentas=async function(sucFiltro){
+  sucFiltro=sucFiltro||filtroSucursal;
+  let snap;
+  if(sucFiltro && sucFiltro!=='all'){
+    snap=await getDocs(query(collection(db,'ventas'),where('sucursalId','==',sucFiltro),orderBy('registradoEn','desc')));
+  }else{
+    snap=await getDocs(query(collection(db,'ventas'),orderBy('registradoEn','desc')));
+  }
   const ventas=snap.docs.map(d=>({id:d.id,...d.data()}));
-  let csv='﻿fecha,hora,mesa,items,total,metodo_pago\n';
+  const getNombreSuc=(id)=>{ const s=sucursales.find(x=>x.id===id); return s?s.nombre:(id||''); };
+  let csv='﻿sucursal,fecha,hora,mesa,items,total,metodo_pago\n';
   ventas.forEach(v=>{
-    csv+=`${ts2date(v.registradoEn)},${ts2str(v.registradoEn)},"${v.mesa||''}",${(v.items||[]).reduce((s,i)=>s+i.qty,0)},${v.total},${v.metodoPago||''}\n`;
+    csv+=`"${getNombreSuc(v.sucursalId)}",${ts2date(v.registradoEn)},${ts2str(v.registradoEn)},"${v.mesa||''}",${(v.items||[]).reduce((s,i)=>s+i.qty,0)},${v.total},${v.metodoPago||''}\n`;
   });
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
